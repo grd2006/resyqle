@@ -71,12 +71,88 @@ Resyqle/
 └── tsconfig.json               # TypeScript strict configuration
 ```
 
-## 4. Planned Data & Security Boundaries (Not Yet Implemented)
+## 4. Database Architecture & Security Boundaries (Phase 2.1 Deployed & Verified)
 
-- **Supabase Auth (`@supabase/ssr`):** Session-aware server components, route handlers, and middleware/proxy.
-- **Row-Level Security (RLS):** Enforce tenant ownership for profiles, listings, requirements, and exchange actions at the PostgreSQL layer.
-- **pgvector:** Store Gemini embeddings for semantic candidate retrieval prior to deterministic filtering and AI advisory ranking.
-- **Atomic inventory transactions:** Execute exchange acceptance/cancellation/completion stock changes inside PostgreSQL functions/transactions to prevent race conditions, over-allocation, and negative stock.
+### 4.1 Supabase Client Architecture (`src/lib/supabase/`)
+
+- **Browser client (`src/lib/supabase/client.ts`):** Uses `createBrowserClient` from `@supabase/ssr` with public credentials (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`). Safe for Client Components; respects RLS.
+- **Server client (`src/lib/supabase/server.ts`):** Protected with Next.js build-time `import "server-only"`. Uses `createServerClient` from `@supabase/ssr` with Next.js 16 async `cookies()`. Preserves caller authentication context and enforces RLS. Never shared across requests.
+- **Privileged server client (`src/lib/supabase/admin.ts`):** Protected with build-time `import "server-only"` and runtime browser guard. Uses `createClient` from `@supabase/supabase-js` with `SUPABASE_SERVICE_ROLE_KEY`, `autoRefreshToken: false`, `persistSession: false`, and `detectSessionInUrl: false`. Reserved strictly for explicitly justified privileged backend operations.
+- **Session refresh (`src/lib/supabase/proxy.ts` + `src/proxy.ts`):** Uses the Next.js 16 `proxy.ts` convention (replacing deprecated `middleware.ts`). Calls `supabase.auth.getClaims()` and forwards both refreshed cookies and `@supabase/ssr` v0.12+ cache-control headers.
+
+### 4.2 Environment Validation (`src/lib/env/`)
+
+- `src/lib/env/public.ts` validates public configuration including verifying `NEXT_PUBLIC_SUPABASE_URL` is a base project URL (not `/rest/v1`).
+- `src/lib/env/server.ts` enforces build-time `import "server-only"` plus a runtime server-only guard and separates `getSupabaseAdminEnv()` from `getGeminiEnv()` so missing Gemini credentials never block database or build operations.
+
+### 4.3 Entity-Relationship Overview
+
+```mermaid
+erDiagram
+  AUTH_USERS ||--|| PROFILES : has
+  AUTH_USERS ||--o{ BUSINESS_MEMBERS : joins
+  BUSINESSES ||--o{ BUSINESS_MEMBERS : has
+  BUSINESSES ||--|| BUSINESS_PRIVATE_DETAILS : separates_private
+  BUSINESSES ||--o{ WASTE_LISTINGS : publishes
+  BUSINESSES ||--o{ BUYER_REQUIREMENTS : posts
+  BUSINESSES ||--o{ DISCOVERY_RECOMMENDATIONS : owns
+  MATERIALS ||--o{ MATERIAL_APPLICATIONS : has
+  MATERIALS ||--o{ MATERIAL_SUBSTITUTIONS : original
+  MATERIALS ||--o{ MATERIAL_SUBSTITUTIONS : substitute
+  MATERIALS ||--o{ WASTE_LISTINGS : categorizes
+  MATERIALS ||--o{ BUYER_REQUIREMENTS : categorizes
+  WASTE_LISTINGS ||--o{ MATCHES : candidate
+  BUYER_REQUIREMENTS ||--o{ MATCHES : target
+  WASTE_LISTINGS ||--o{ EXCHANGE_REQUESTS : fulfills
+  BUYER_REQUIREMENTS ||--o{ EXCHANGE_REQUESTS : optional_link
+  EXCHANGE_REQUESTS ||--o| INVENTORY_RESERVATIONS : holds
+  EXCHANGE_REQUESTS ||--o| EXCHANGES : finalizes
+  EXCHANGE_REQUESTS ||--o| BUYER_EXCHANGE_BENCHMARKS : buyer_private
+  INVENTORY_RESERVATIONS ||--o| EXCHANGES : consumes
+  BUSINESSES ||--o{ EXCHANGE_REQUESTS : producer_or_buyer
+  BUSINESSES ||--o{ EXCHANGES : producer_or_buyer
+```
+
+### 4.4 Inventory Accounting & Exchange Lifecycle
+
+- **Single coherent accounting model on `waste_listings`:**
+  - `available_quantity` = total physical stock currently on hand (including active reserved holds).
+  - `reserved_quantity` = sum of active `inventory_reservations.reserved_quantity` (same listing unit).
+  - `unreserved_quantity` = generated column `available_quantity - reserved_quantity`.
+  - `estimated_generation_quantity` is strictly informational and **never** counted as available stock.
+- **Buyer-private procurement benchmarks (`buyer_exchange_benchmarks`):** Isolated 1:1 from shared `exchange_requests`/`exchanges` so producers can never read a buyer's baseline price, transport/processing costs, or estimated buyer savings via direct queries, views, or RPC responses.
+- **Protected mutations:** `authenticated` clients have `SELECT`-only grants on `exchange_requests`, `inventory_reservations`, `exchanges`, and `buyer_exchange_benchmarks`. Direct writes to `reserved_quantity` are blocked by the `protect_listing_inventory_fields` trigger.
+- **Concurrency-safe last-owner safeguard:** `protect_last_business_owner` locks the parent `businesses` row `FOR UPDATE` before checking remaining owners, preventing removal or demotion of the last owner even under simultaneous requests (while allowing cascading delete of an entire business).
+- **Atomic PostgreSQL RPCs (`SECURITY DEFINER`, `SET search_path = ''`, `FOR UPDATE` row locking):**
+  - `create_exchange_request` — validates buyer membership, active/published listing, dimension-safe unit conversion, optional yield-adjusted gross quantity, `MOQ <= gross_qty <= unreserved_quantity`, captures immutable listing snapshot, and stores optional buyer benchmark fields strictly in `buyer_exchange_benchmarks`.
+  - `accept_exchange_request` — locks request & listing, re-checks MOQ and unreserved stock, creates single `inventory_reservations` row, increments `reserved_quantity`, transitions `pending -> accepted`, and immediately resets `app.allow_inventory_mutation`.
+  - `reject_exchange_request` — producer rejects a `pending` request.
+  - `cancel_exchange_request` — cancels `pending` or `accepted` requests; releases active reservation and decrements `reserved_quantity` atomically once, resetting `app.allow_inventory_mutation`.
+  - `complete_exchange` — producer completes an `accepted` request; decrements both `available_quantity` and `reserved_quantity` once, marks reservation `consumed`, inserts immutable `exchanges` record (`total_material_value` only), updates buyer-private `buyer_exchange_benchmarks` internally without returning it to producer, and resets `app.allow_inventory_mutation`.
+  - `update_buyer_exchange_benchmark` — buyer-only RPC to update private baseline/actual transport/processing costs and recompute `estimated_buyer_savings`.
+
+### 4.5 Row Level Security & Explicit Grants
+
+- Default anonymous (`anon`) access is denied across all 15 application tables and functions.
+- Explicit least-privilege `GRANT` statements are defined in `supabase/migrations/20261219000900_grants_and_rls.sql`.
+- Column-level `SELECT` grants exclude `created_by` on `businesses`, `waste_listings`, and `buyer_requirements`, and exclude `conventional_baseline_price_per_unit` on `buyer_requirements` from `authenticated` direct queries.
+- Non-recursive `SECURITY DEFINER` helpers (`is_business_member`, `has_business_role`, `is_business_published`) evaluate membership cleanly.
+- Private contact and operational data resides exclusively in `business_private_details`, separated from public-safe `businesses`.
+- `impact_summary_by_unit` is a `security_invoker = true` view grouped by `(business_id, role, unit, currency)` with each `UNION ALL` branch scoped to `is_business_member(...)` so participants never see the counterparty's aggregated summary row or savings.
+
+### 4.6 pgvector & Semantic Search
+
+- `vector` extension enabled in the `extensions` schema (`extensions.vector(768)` on `materials`, `waste_listings`, and `buyer_requirements`).
+- Matches the configured `gemini-embedding-2` output dimension (`768`).
+- `CHECK` constraints guarantee `embedding`, `embedding_model`, and `embedding_updated_at` are either all `NULL` or all populated together.
+- Partial HNSW cosine indexes (`vector_cosine_ops`) index only non-null embeddings.
+- `match_waste_listings_semantic` and `match_buyer_requirements_semantic` run as `SECURITY INVOKER` (RLS enforced natively), guard against `NULL` query vectors, filter strictly by `embedding_model`, and apply deterministic `status` / MOQ / unreserved-stock filters before similarity ordering.
+
+### 4.7 Migration & Type Generation Workflow
+
+- All 9 migrations under `supabase/migrations/` (`20261219000100` through `20261219000900`) are deployed to `Resyqle (xnxyystgpckdnhtedlbl)`.
+- Authoritative generated database types live in `src/types/database.types.ts` (UTF-8, no BOM; generated via `npx supabase gen types typescript --linked --schema public`).
+- Synthetic seed data lives in `supabase/seed.sql` (`is_synthetic = true`; not loaded into the remote database).
 
 ## 5. Planned AI Pipeline Architecture (Not Yet Implemented)
 

@@ -15,21 +15,23 @@ This phased plan tracks planned milestones from initialization to Vercel deploym
 - Create minimal temporary homepage confirming the application runs.
 - Verify TypeScript check, ESLint, production build, and dev server startup.
 
-## Phase 2 — Database Schema, Supabase Setup & Authentication
+## Phase 2 — Database Architecture and Supabase Integration (Completed — Deployed & Verified in Phase 2.1)
 
-- Configure Supabase client/server/admin/storage helpers in `src/lib/supabase/`.
-- Enable `pgvector` and author SQL migrations for profiles, listings, requirements, AI discovery confirmations, exchanges, and embeddings.
-- Configure Row-Level Security (RLS) policies and atomic inventory update functions.
+- Configure typed public/server environment validation in `src/lib/env/` (with build-time `import "server-only"` protection).
+- Configure Supabase browser, server, admin, and proxy session-refresh helpers in `src/lib/supabase/` and `src/proxy.ts`.
+- Enable `pgvector` (`vector(768)`) and deploy 9 SQL migrations under `supabase/migrations/` covering 15 tables (including buyer-private `buyer_exchange_benchmarks`) and the derived `impact_summary_by_unit` view.
+- Implement explicit least-privilege grants (including column-level `created_by` and buyer-baseline restrictions), non-recursive RLS policies, inventory & concurrency-safe last-owner triggers, and atomic exchange lifecycle RPCs.
+- Generate authoritative `src/types/database.types.ts` via Supabase CLI and remove provisional types.
+- Implement shared deterministic measurement unit utilities, procurement cost calculator domain logic, and unit tests.
+- Create clearly labeled synthetic seed data (`supabase/seed.sql`, not yet loaded remotely).
+- Verify live remote RLS, privacy isolation, last-owner safeguard, concurrent inventory reservation, snapshot immutability, rollback, and `pgvector` semantic search (`11/11` passed; temporary test records cleaned up).
+
+## Phase 3 — Authentication, Business Profiles & Deterministic Validation
+
 - Implement authentication flows (sign up, sign in, sign out, protected routes).
-- Implement business profile creation and editing (producer/buyer operational info).
-
-## Phase 3 — Deterministic Domain Engine & Validation
-
-- Define shared measurement units and dimension-safe conversion tables.
-- Implement deterministic quantity eligibility checks (`minimum_order_quantity <= required_quantity <= available_quantity`, using gross purchase quantity when yield applies, excluding future generation estimates).
-- Implement deterministic procurement cost calculator (usable qty, gross qty, price, transport, processing, yield, effective cost/usable unit, savings vs. conventional procurement).
-- Define shared Zod validation schemas for profiles, listings, requirements, exchanges, and calculator inputs.
-- Add automated unit tests for domain invariants.
+- Implement business profile creation and editing (producer/buyer operational info separated across `businesses` and `business_private_details`).
+- Complete remaining Zod validation schemas for profiles, listings, requirements, and exchanges (building on Phase 2 measurement unit and procurement calculator logic).
+- Confirm generated `src/types/database.types.ts` integration and run remaining end-to-end invariant tests.
 
 ## Phase 4 — Core Two-Way Marketplace
 

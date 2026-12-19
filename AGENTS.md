@@ -26,7 +26,7 @@
    - `src/lib/validation/` — shared Zod schemas
    - `src/types/` — shared TypeScript types
    - `src/config/` — non-secret configuration and branding constants
-4. **No deprecated APIs:** Use `@google/genai` (never `@google/generative-ai`). Use `@supabase/ssr` for Next.js App Router auth when implemented. Follow current Next.js 16 / React 19 / Tailwind CSS v4 conventions (read `node_modules/next/dist/docs/` if unsure about Next.js 16 APIs).
+4. **No deprecated APIs:** Use `@google/genai` (never `@google/generative-ai`). Use `@supabase/ssr` for Next.js App Router auth and `src/proxy.ts` (never deprecated `middleware.ts`) in Next.js 16. Follow current Next.js 16 / React 19 / Tailwind CSS v4 conventions (read `node_modules/next/dist/docs/` if unsure about Next.js 16 APIs).
 5. **Security & secrets:**
    - Never expose `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, or any server-only secret to client components (`"use client"`) or `NEXT_PUBLIC_*` variables.
    - Never commit `.env`, `.env.local`, or real API keys. Keep `.env.example` updated with empty placeholder values only.

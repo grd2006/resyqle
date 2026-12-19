@@ -4,7 +4,7 @@
 
 Resyqle is an AI-powered B2B circular resource intelligence and exchange platform that connects businesses generating waste with businesses that can utilize that waste as a resource.
 
-> **Status:** Phase 1 — Project Initialization complete (see [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md)). Authentication, database migrations, AI pipelines, and marketplace features are **not yet implemented**.
+> **Status:** Phase 2.1 — Database Deployment and Verification complete (all 9 migrations deployed to Supabase, authoritative `src/types/database.types.ts` generated, and live RLS/concurrency/privacy/pgvector tests passed — see [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md)). Authentication UI, marketplace UI, and AI pipelines are **not yet implemented**.
 
 ## Technology Stack
 
@@ -47,3 +47,4 @@ Resyqle is an AI-powered B2B circular resource intelligence and exchange platfor
 - `npm run start` — Start the production server
 - `npm run lint` — Run ESLint
 - `npm run typecheck` — Generate Next.js route types and run TypeScript type checking (`next typegen && tsc --noEmit`)
+- `npm test` — Run Node built-in unit tests for deterministic domain utilities
