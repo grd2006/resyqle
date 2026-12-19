@@ -38,12 +38,14 @@ This phased plan tracks planned milestones from initialization to Vercel deploym
 - Verified via agent checks (`lint`, `typecheck`, `25/25` unit tests, `build`, dev/prod cookie SSR checks, secret-leak scan) and **11/11 owner-performed manual browser checks** (recorded in `docs/DEVELOPMENT_PROGRESS.md`).
 - *Deferred improvement:* Concurrent simultaneous onboarding requests from the exact same unonboarded user remain unguarded at the DB level because multi-business memberships are permitted.
 
-## Phase 4 — Core Two-Way Marketplace (Ready to Begin)
+## Phase 4 — Core Two-Way Marketplace (Implemented — Owner Manual Browser QA Recommended)
 
-- Waste producer manual listing CRUD with single shared measurement unit and suggested free-text description template.
-- Resource buyer manual material requirement CRUD with procurement filters.
-- Supply marketplace and reverse demand marketplace browse/filter views.
-- Proper loading, empty, and error states adhering to the `Premium Sustainable SaaS` design system.
+- Waste producer manual listing CRUD (`/listings`, `/listings/new`, `/listings/[id]/edit`) with single shared measurement unit, numeric textboxes, suggested free-text description template, inventory protection awareness, pause/archive, and guarded deletion.
+- Resource buyer manual material requirement CRUD (`/requirements`, `/requirements/new`, `/requirements/[id]/edit`) with intended application, acceptable alternatives, public budget guidance (private baseline benchmark deferred), pause/archive, and guarded deletion.
+- Supply marketplace and reverse demand marketplace (`/marketplace?view=supply|demand`) with search, category/industry/location/unit/quantity/price filters, safe sorting, and bounded pagination.
+- Listing and requirement detail pages (`/marketplace/listings/[id]`, `/marketplace/requirements/[id]`) with advisory deterministic quantity eligibility checker on listings.
+- Activated `Marketplace`, `My Listings`, and `My Requirements` navigation links and live dashboard cards/CTAs.
+- Proper loading, empty, error, and confirmation dialog states adhering to `Premium Sustainable SaaS`.
 
 ## Phase 5 — Shared AI Infrastructure & Intelligence Pipelines
 

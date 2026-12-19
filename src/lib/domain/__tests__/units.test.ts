@@ -5,9 +5,11 @@ import {
   areUnitsCompatible,
   checkQuantityEligibility,
   convertQuantity,
+  getCompatibleUnits,
   getUnitDimension,
   isValidMeasurementUnit,
   normalizeToBaseUnit,
+  normalizeUnitPrice,
 } from "../units.ts";
 import { calculateProcurementCost } from "../procurement.ts";
 
@@ -217,5 +219,33 @@ describe("calculateProcurementCost", () => {
     assert.equal(breakdown.totalProcurementCost, 185);
     assert.equal(breakdown.estimatedSavings, null);
     assert.equal(breakdown.quantityEligibility, null);
+  });
+});
+
+describe("getCompatibleUnits & normalizeUnitPrice", () => {
+  it("lists all units sharing the same measurement dimension", () => {
+    assert.deepEqual(getCompatibleUnits("kg"), ["g", "kg", "t"]);
+    assert.deepEqual(getCompatibleUnits("l"), ["ml", "l", "m3"]);
+    assert.deepEqual(getCompatibleUnits("unit"), ["unit"]);
+  });
+
+  it("normalizes per-unit prices across compatible units accurately", () => {
+    assert.equal(normalizeUnitPrice(500, "t", "kg"), 0.5);
+    assert.equal(normalizeUnitPrice(0.29, "kg", "t"), 290);
+    assert.equal(normalizeUnitPrice(1.5, "l", "m3"), 1500);
+    assert.equal(normalizeUnitPrice(0, "kg", "t"), 0);
+    assert.equal(normalizeUnitPrice(12.34, "kg", "kg"), 12.34);
+  });
+
+  it("rejects incompatible dimensions and negative or non-finite prices", () => {
+    assert.throws(
+      () => normalizeUnitPrice(10, "kg", "l"),
+      IncompatibleUnitError
+    );
+    assert.throws(() => normalizeUnitPrice(-1, "kg", "kg"), RangeError);
+    assert.throws(
+      () => normalizeUnitPrice(Number.POSITIVE_INFINITY, "kg", "kg"),
+      RangeError
+    );
   });
 });

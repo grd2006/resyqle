@@ -171,6 +171,19 @@ Server Service (src/server/services/)
                 └── Intelligent Matching Engine
 ```
 
+## 8. Phase 4 Two-Way Marketplace Architecture
+
+- **Routes:**
+  - Supply & reverse marketplace: `/marketplace` (`?view=supply|demand`), `/marketplace/listings/[id]`, `/marketplace/requirements/[id]`.
+  - Producer management: `/listings`, `/listings/new`, `/listings/[id]/edit`.
+  - Buyer management: `/requirements`, `/requirements/new`, `/requirements/[id]/edit`.
+- **Proxy & Auth:** All marketplace, listing, and requirement prefixes are added to `PROTECTED_PREFIXES` in `src/lib/supabase/proxy.ts`. Every Server Component runs inside `<Suspense>` and starts with `await getAuthenticatedUser()` (preserving the Phase 3.1 `await connection()` boundary).
+- **Explicit column selection (`src/lib/db/marketplace.ts`):** Centralizes `WASTE_LISTING_COLUMNS`, `BUYER_REQUIREMENT_COLUMNS`, `PUBLIC_BUSINESS_EMBED`, and `PUBLIC_BUYER_EMBED`. Zero `.select("*")` calls; `created_by` and `conventional_baseline_price_per_unit` are never queried through ordinary marketplace routes.
+- **Validation (`src/lib/validation/marketplace.ts`):** Strict Zod schemas enforcing decimal precision (up to 4 decimals), positive MOQ, nonnegative stock/price (allowing `0`), shared unit per listing, `available_quantity >= minimum_order_quantity` when publishing (`status = 'active'`), frequency required when estimated generation quantity is set, and safe LIKE/PostgREST query sanitization.
+- **Inventory integrity:** Listing forms and actions never insert `reserved_quantity` or write generated `unreserved_quantity`. Updates prevent lowering `available_quantity` below `reserved_quantity` or changing `unit` while reservations exist (matching database triggers). Deletion is restricted to `owner`/`admin` on `draft` or `archived` records with `reserved_quantity = 0`; active listings/requirements use safe archival.
+- **Search, filtering & pagination:** Parameterized Supabase queries with bounded pagination (`12` per page) and explicit currency/unit safety before price or quantity sorting. Deterministic cross-unit quantity eligibility uses `checkQuantityEligibility()` from `src/lib/domain/units.ts`.
+- **Phase 5 integration points:** `waste_listings` and `buyer_requirements` now supply real, structured, RLS-protected records ready for Gemini embeddings (`embedding`, `embedding_model`, `embedding_updated_at`), AI discovery confirmation workflows, substitution trade-offs, and deterministic-first matching (`match_waste_listings_semantic` / `match_buyer_requirements_semantic`).
+
 ## 7. Phase 3 Auth, Routing & Shell Architecture
 
 - **Visual Direction:** `Premium Sustainable SaaS` (light-first `#F7F8F4`, deep forest-green sidebar `#122C24`, primary green `#287D55`, `Manrope` + `Inter`). See [docs/DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).

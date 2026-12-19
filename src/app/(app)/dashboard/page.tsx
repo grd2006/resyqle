@@ -71,28 +71,32 @@ async function DashboardContent({
       label: "Waste Listings",
       value: counts.wasteListings,
       icon: Package,
+      href: ctx.business.is_producer ? "/listings" : undefined,
       note: ctx.business.is_producer
-        ? "Listing creation coming soon"
+        ? "Manage your supply listings"
         : "Producer capability disabled",
     },
     {
       label: "Buyer Requirements",
       value: counts.buyerRequirements,
       icon: ClipboardList,
+      href: ctx.business.is_buyer ? "/requirements" : undefined,
       note: ctx.business.is_buyer
-        ? "Requirement posting coming soon"
+        ? "Manage your procurement demand"
         : "Buyer capability disabled",
     },
     {
       label: "Exchange Requests",
       value: counts.exchangeRequests,
       icon: ArrowLeftRight,
+      href: undefined,
       note: "Exchange workflows coming soon",
     },
     {
       label: "Completed Exchanges",
       value: counts.completedExchanges,
       icon: CheckCircle2,
+      href: undefined,
       note: "Verified from completed records only",
     },
   ];
@@ -141,8 +145,8 @@ async function DashboardContent({
       <section aria-label="Workspace counts" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {metricCards.map((item) => {
           const Icon = item.icon;
-          return (
-            <Card key={item.label} className="p-5">
+          const inner = (
+            <>
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-medium text-muted-foreground">
                   {item.label}
@@ -155,6 +159,26 @@ async function DashboardContent({
                 {item.value}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">{item.note}</p>
+            </>
+          );
+
+          if (item.href) {
+            return (
+              <Link
+                key={item.label}
+                href={item.href}
+                className="block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Card className="h-full p-5 transition-colors hover:border-border-strong">
+                  {inner}
+                </Card>
+              </Link>
+            );
+          }
+
+          return (
+            <Card key={item.label} className="p-5">
+              {inner}
             </Card>
           );
         })}
@@ -283,43 +307,51 @@ async function DashboardContent({
         </Card>
       </section>
 
-      {/* Role-aware Upcoming Capabilities */}
+      {/* Role-aware Marketplace & Upcoming Capabilities */}
       <section className="space-y-4">
         <SectionHeader
-          title="Planned workspace capabilities"
-          description="Preview of upcoming Resyqle tools tailored to your business role."
+          title="Workspace actions & capabilities"
+          description="Use the live marketplace tools now, or preview upcoming intelligence and comparison features."
         />
         <div className="grid gap-4 md:grid-cols-3">
           {ctx.business.is_producer ? (
             <>
-              <UpcomingCard
+              <ActionCard
                 icon={<Package className="size-4" />}
+                href="/listings/new"
+                cta="Create listing"
                 title="Create a waste listing"
                 description="List available stock, MOQ, single shared unit, price, and free-text material details."
+              />
+              <ActionCard
+                icon={<Store className="size-4" />}
+                href="/marketplace?view=demand"
+                cta="Explore demand"
+                title="Explore buyer demand"
+                description="Browse active procurement requirements on the reverse marketplace."
               />
               <UpcomingCard
                 icon={<Sparkles className="size-4" />}
                 title="Discover valuable waste streams"
                 description="Surface overlooked industrial by-products from your private operational context."
               />
-              <UpcomingCard
-                icon={<Store className="size-4" />}
-                title="Explore buyer requirements"
-                description="Browse active demand on the reverse marketplace to find compatible buyers."
-              />
             </>
           ) : null}
           {ctx.business.is_buyer ? (
             <>
-              <UpcomingCard
+              <ActionCard
                 icon={<ClipboardList className="size-4" />}
+                href="/requirements/new"
+                cta="Post requirement"
                 title="Post a resource requirement"
                 description="Publish required material, quantity, unit, intended application, and optional budget."
               />
-              <UpcomingCard
-                icon={<Sparkles className="size-4" />}
-                title="Discover alternative resources"
-                description="Identify waste-derived inputs and substitution trade-offs for your processes."
+              <ActionCard
+                icon={<Store className="size-4" />}
+                href="/marketplace?view=supply"
+                cta="Browse supply"
+                title="Browse available resources"
+                description="Search published waste listings with deterministic MOQ, stock, and unit checks."
               />
               <UpcomingCard
                 icon={<Scale className="size-4" />}
@@ -335,10 +367,85 @@ async function DashboardContent({
         <EmptyState
           icon={<ArrowLeftRight className="size-5" />}
           title="No marketplace activity yet"
-          description="Listings, requirements, and exchange requests will appear here as those tools become available. Your business foundation and security boundaries are ready."
+          description="Start by creating a waste listing, posting a buyer requirement, or browsing published supply and demand."
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {ctx.business.is_producer ? (
+                <Button
+                  size="sm"
+                  nativeButton={false}
+                  render={<Link href="/listings/new" />}
+                >
+                  Create waste listing
+                </Button>
+              ) : null}
+              {ctx.business.is_buyer ? (
+                <Button
+                  size="sm"
+                  variant={ctx.business.is_producer ? "outline" : "default"}
+                  nativeButton={false}
+                  render={<Link href="/requirements/new" />}
+                >
+                  Post buyer requirement
+                </Button>
+              ) : null}
+              <Button
+                size="sm"
+                variant="secondary"
+                nativeButton={false}
+                render={<Link href="/marketplace" />}
+              >
+                Open marketplace
+              </Button>
+            </div>
+          }
         />
       ) : null}
     </div>
+  );
+}
+
+function ActionCard({
+  icon,
+  href,
+  cta,
+  title,
+  description,
+}: {
+  icon: React.ReactNode;
+  href: string;
+  cta: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <Card className="flex flex-col justify-between p-5 transition-colors hover:border-border-strong">
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex size-8 items-center justify-center rounded-lg bg-surface-soft text-primary">
+            {icon}
+          </span>
+          <Badge variant="success">Available</Badge>
+        </div>
+        <h3 className="mt-4 font-heading text-sm font-semibold text-forest">
+          {title}
+        </h3>
+        <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+          {description}
+        </p>
+      </div>
+      <div className="mt-4 pt-2">
+        <Button
+          size="sm"
+          variant="outline"
+          className="w-full"
+          nativeButton={false}
+          render={<Link href={href} />}
+        >
+          {cta}
+        </Button>
+      </div>
+    </Card>
   );
 }
 

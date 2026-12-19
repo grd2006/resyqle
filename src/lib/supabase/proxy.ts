@@ -5,6 +5,9 @@ import type { Database } from "@/types/database.types";
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
+  "/marketplace",
+  "/listings",
+  "/requirements",
   "/onboarding",
   "/profile",
   "/settings",

@@ -64,6 +64,13 @@ interface NavSection {
 
 function getPageTitle(pathname: string): string {
   if (pathname === "/dashboard") return "Overview";
+  if (pathname.startsWith("/marketplace/listings")) return "Listing Details";
+  if (pathname.startsWith("/marketplace/requirements")) return "Requirement Details";
+  if (pathname.startsWith("/marketplace")) return "Marketplace";
+  if (pathname === "/listings/new") return "New Listing";
+  if (pathname.startsWith("/listings")) return "My Listings";
+  if (pathname === "/requirements/new") return "New Requirement";
+  if (pathname.startsWith("/requirements")) return "My Requirements";
   if (pathname.startsWith("/profile")) return "Personal Profile";
   if (pathname.startsWith("/settings/business")) return "Business Profile";
   return "Workspace";
@@ -80,17 +87,24 @@ function buildSections(isProducer: boolean, isBuyer: boolean): NavSection[] {
           icon: LayoutDashboard,
           enabled: true,
         },
-        { label: "Marketplace", icon: Store, enabled: false },
+        {
+          label: "Marketplace",
+          href: "/marketplace",
+          icon: Store,
+          enabled: true,
+        },
         {
           label: "My Listings",
+          href: "/listings",
           icon: Package,
-          enabled: false,
+          enabled: true,
           show: isProducer,
         },
         {
           label: "My Requirements",
+          href: "/requirements",
           icon: ClipboardList,
-          enabled: false,
+          enabled: true,
           show: isBuyer,
         },
       ],

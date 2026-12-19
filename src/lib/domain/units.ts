@@ -127,6 +127,35 @@ export function areUnitsCompatible(
   return getUnitDimension(fromUnit) === getUnitDimension(toUnit);
 }
 
+/**
+ * Returns all canonical measurement units sharing the same dimension as `unit`.
+ */
+export function getCompatibleUnits(unit: MeasurementUnit): MeasurementUnit[] {
+  const dimension = getUnitDimension(unit);
+  return MEASUREMENT_UNITS.filter((u) => UNIT_DEFINITIONS[u].dimension === dimension);
+}
+
+/**
+ * Normalizes a per-unit price quoted in `sourceUnit` into the equivalent
+ * per-unit price expressed in `targetUnit` within the same dimension.
+ *
+ * Example: $500 / t expressed in kg = $500 * convertQuantity(1, "kg", "t") = $0.50 / kg.
+ * Throws `IncompatibleUnitError` across incompatible dimensions.
+ */
+export function normalizeUnitPrice(
+  pricePerUnit: number,
+  sourceUnit: MeasurementUnit,
+  targetUnit: MeasurementUnit
+): number {
+  if (!Number.isFinite(pricePerUnit) || pricePerUnit < 0) {
+    throw new RangeError("Price per unit must be a finite non-negative number.");
+  }
+  const unitsOfSourcePerTarget = convertQuantity(1, targetUnit, sourceUnit);
+  const raw = pricePerUnit * unitsOfSourcePerTarget;
+  // Eliminate binary floating-point artifacts (e.g. 0.29 * 1000 = 289.99999999999994).
+  return raw === 0 ? 0 : Number(raw.toPrecision(14));
+}
+
 export function ceilToQuantityPrecision(value: number): number {
   // Mitigate binary floating-point overshoot (e.g. 1.0000000000000002 -> 1)
   const scaled = value * QUANTITY_SCALE;
