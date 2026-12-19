@@ -12,8 +12,8 @@
 | 2.1 | Database Deployment and Verification | Completed |
 | 3 | Visual Design System, Auth, Onboarding & App Shell | Completed |
 | 3.1 | Critical Onboarding Bug Fix & Final Scrollbar Polish | Completed |
-| 4 | Core Two-Way Marketplace (Waste Listings, Buyer Requirements, Supply & Reverse Marketplaces) | Partially Complete (Code, 33/33 unit tests, 6/6 live RLS/CRUD tests & build verified; interactive browser QA pending owner) |
-| 5 | Shared AI Infrastructure & Intelligence Pipelines | Not Started |
+| 4 | Core Two-Way Marketplace (Waste Listings, Buyer Requirements, Supply & Reverse Marketplaces) | Completed |
+| 5 | Shared AI Infrastructure & Intelligence Pipelines | Not Started (Ready to Begin) |
 | 6 | Procurement Cost Calculator & Material Comparison | Not Started |
 | 7 | Exchange Management & Impact Tracking | Not Started |
 | 8 | Polish, Verification & Deployment Readiness | Not Started |
@@ -21,40 +21,68 @@
 ## Phase 4 Log — Core Two-Way Marketplace (2026-12-19)
 
 ### Completed
-- **Validation & Search Sanitization (`src/lib/validation/marketplace.ts`):**
-  - Material categories, currencies, generation frequencies, listing/requirement statuses, suggested free-text description template/example.
-  - Strict Zod schemas enforcing up to 4 decimal places, positive MOQ, nonnegative stock/price (allowing `0`), shared unit per listing, `available_quantity >= minimum_order_quantity` when publishing (`status = 'active'`), frequency required when estimated generation quantity is set, and LIKE/PostgREST wildcard sanitization.
-  - Added 8 new unit tests (`src/lib/validation/__tests__/phase4.test.ts`; 33 total across 10 suites).
-- **Centralized Explicit-Column Query Layer (`src/lib/db/marketplace.ts`):**
-  - `WASTE_LISTING_COLUMNS`, `BUYER_REQUIREMENT_COLUMNS`, `PUBLIC_BUSINESS_EMBED`, `PUBLIC_BUYER_EMBED` — zero `.select("*")` calls, never queries `created_by` or `conventional_baseline_price_per_unit`.
-  - Bounded pagination (`12` per page), parameterized `.ilike` search, dimension-safe cross-unit quantity eligibility filter (`checkQuantityEligibility`), and currency/unit-safe price & quantity sorting.
 - **Waste Listings (`/listings`, `/listings/new`, `/listings/[id]/edit`):**
-  - Server Actions (`src/features/listings/actions.ts`) verifying auth, producer capability, membership, ownership, and `owner`/`admin` role for deletion of `draft`/`archived` listings with `reserved_quantity = 0`.
-  - Never writes `reserved_quantity` or generated `unreserved_quantity`; blocks reducing `available_quantity` below `reserved_quantity` or changing `unit` while reservations exist.
-  - Single shared measurement unit selector, numeric textboxes (no sliders), free-text description template, pause/archive/publish actions, and accessible `ConfirmDialog`.
+  - Complete producer listing creation, editing, pause, publish, archive, and management workflow via Server Actions (`src/features/listings/actions.ts`).
+  - Verifies auth, producer capability, membership, ownership, and `owner`/`admin` role for guarded deletion of `draft`/`archived` listings with `reserved_quantity = 0` (`ConfirmDialog`).
+  - Enforces a single shared measurement unit per listing, numeric textboxes (no sliders), suggested free-text description template, `available_quantity >= minimum_order_quantity` when publishing (`status = 'active'`), and frequency required when estimated generation quantity is set.
+  - Never writes `reserved_quantity` or generated `unreserved_quantity`; prevents lowering `available_quantity` below `reserved_quantity` or changing `unit` while reservations exist.
 - **Buyer Requirements (`/requirements`, `/requirements/new`, `/requirements/[id]/edit`):**
-  - Server Actions (`src/features/requirements/actions.ts`) verifying auth, buyer capability, membership, ownership, and `owner`/`admin` role for deletion of `draft`/`archived` requirements.
-  - Collects intended application, acceptable alternatives, required quantity/unit, and optional public `target_price_per_unit` / `max_total_budget` (`conventional_baseline_price_per_unit` intentionally deferred because Phase 2.1 excluded it from `authenticated` `SELECT` grants).
-- **Two-Way Marketplace & Detail Views (`/marketplace`, `/marketplace/listings/[id]`, `/marketplace/requirements/[id]`):**
-  - Tabbed Supply (`Available Resources`) and Reverse (`Buyer Demand`) views synced to `?view=supply|demand`.
-  - Search, category/industry/location/unit/quantity/price filters, clear filters, currency/unit-safe sorting, pagination, own-record badges (`Your listing` / `Your requirement`).
-  - Listing detail page includes informational-only future generation callout and interactive advisory `QuantityEligibilityChecker` (numeric textbox + unit selector, never reserves inventory).
-  - Clearly states exchange/matching workflows are coming soon (zero internal phase numbers exposed in app UI).
-- **Navigation, Proxy & Dashboard Integration:**
+  - Complete buyer requirement creation, editing, pause, publish, archive, and management workflow via Server Actions (`src/features/requirements/actions.ts`).
+  - Verifies auth, buyer capability, membership, ownership, and `owner`/`admin` role for guarded deletion of `draft`/`archived` requirements.
+  - Collects intended application, acceptable alternatives, required quantity/unit, and optional public `target_price_per_unit` / `max_total_budget` (`conventional_baseline_price_per_unit` remains intentionally excluded and unqueried per Phase 2.1 column grants).
+- **Supply Marketplace & Reverse Marketplace (`/marketplace`, `/marketplace/listings/[id]`, `/marketplace/requirements/[id]`):**
+  - Tabbed **Available Resources** (supply) and **Buyer Demand** (reverse) views synced to `?view=supply|demand`, with own-record badges (`Your listing` / `Your requirement`).
+  - Listing detail page includes an informational-only future generation callout and interactive advisory `QuantityEligibilityChecker` (numeric textbox + unit selector, never reserves inventory).
+  - Strict deterministic MOQ and unreserved stock eligibility (`minimum_order_quantity <= required_quantity <= unreserved_quantity`) with compatible unit conversion (`src/lib/domain/units.ts`).
+  - Clearly displays `Coming soon` messaging for future exchange/matching workflows (zero internal phase numbers exposed in app UI).
+- **Search, Filtering, Sorting & Pagination (`src/features/marketplace/marketplace-filters.tsx`, `src/lib/validation/marketplace.ts`, `src/lib/db/marketplace.ts`):**
+  - Fixed the Supply `Unit` dropdown bug caused by rendering a controlled `<MeasurementUnitSelect value={...}>` inside a Server Component form without an `onChange` handler; replaced with the controlled `MarketplaceFiltersBar` Client Component.
+  - Synchronized filter state with URL parameters across Apply, Clear, tab switches, and browser Back/Forward navigation using a URL-derived `key` prop (no `useEffect` `setState`).
+  - Preserved all filters in pagination links (`12` results per page) and sanitized search input against PostgREST operator and LIKE wildcard characters.
+  - Added cross-unit normalized `price_asc` / `price_desc` sorting on **Available Resources** when quantity + unit eligibility filtering is active.
+  - Enforced explicit `unit` selection before applying Supply required-quantity eligibility filtering and explicit `currency` before applying `maxPrice` (with inline validation alerts instead of silently ignoring invalid filters).
+- **Enhanced Buyer Demand (Reverse Marketplace) Filters & Sorting:**
+  - Added `getCompatibleUnits(unit)` and floating-point-safe `normalizeUnitPrice(pricePerUnit, sourceUnit, targetUnit)` to `src/lib/domain/units.ts`.
+  - Added **Minimum demand quantity** (`minQty`), **Maximum demand quantity** (`maxQty`), and **Minimum target purchase price per unit** (`minPrice`) in a balanced 3-row responsive grid using numeric textboxes.
+  - Added shared `validateDemandFilters(...)` and `filterAndSortReverseMarketplaceItems(...)` in `src/lib/validation/marketplace.ts`:
+    - Optional individual quantity bounds, positive up to 4 decimals, explicit `unit` required, `minQty <= maxQty` enforced.
+    - `minPrice` non-negative up to 4 decimals (`0` allowed), requires both `currency` and `unit`, filters strictly on `target_price_per_unit` (never `max_total_budget` or `conventional_baseline_price_per_unit`), excludes `null` target prices, mismatched currencies, and incompatible unit dimensions.
+    - Preserves raw invalid URL parameters and surfaces inline validation warnings without running unfiltered fallback queries.
+  - Added all 5 Buyer Demand sorting options (`recent`, `qty_desc`, `qty_asc`, `price_desc`, `price_asc`); numeric sorts are disabled until required `unit` (and `currency` for price sorts) are selected, auto-reset to `recent` when cleared, and place `null` target prices at the end.
+  - Filtering and sorting execute before pagination via deterministic batched scanning (`500` rows/batch, `ORDER BY created_at DESC, id DESC`, cap `5,000`) with an explicit warning banner if truncated.
+- **Centralized Explicit-Column Query Layer, Navigation, Proxy & Dashboard Integration:**
+  - `WASTE_LISTING_COLUMNS`, `BUYER_REQUIREMENT_COLUMNS`, `PUBLIC_BUSINESS_EMBED`, `PUBLIC_BUYER_EMBED` — zero `.select("*")` calls, never queries `created_by` or `conventional_baseline_price_per_unit`.
   - Added `/marketplace`, `/listings`, and `/requirements` to `PROTECTED_PREFIXES` in `src/lib/supabase/proxy.ts`.
-  - Activated role-aware `Marketplace`, `My Listings`, and `My Requirements` links in `src/components/layout/app-shell.tsx`.
-  - Updated `/dashboard` metric cards and action cards with live links and authorized counts.
+  - Activated role-aware `Marketplace`, `My Listings`, and `My Requirements` links in `src/components/layout/app-shell.tsx` and live authorized counts/links on `/dashboard`.
+  - Preserved `Premium Sustainable SaaS` design system, custom scrollbars, and the centralized `await connection()` request-time boundary from Phase 3.1.
 
 ### Verification Results
-- `npm test`: Passed (`33/33` tests, 10 suites, `exit 0`).
-- `.next/static` secret-leak scan (49 files): `0` leaks.
-- `.select("*")` audit across `src/`: `0` executable calls (only 2 warning comments in `src/lib/db/queries.ts` and `src/lib/db/marketplace.ts`).
-- `UI_PHASE_REFS` across `(app)` and Phase 4 feature components: checked (0 internal phase numbers exposed).
-- Unauthenticated HTTP route smoke checks (`next start -p 3001`, stopped cleanly afterward): all 7 new routes returned `HTTP 307` → `/login?next=...`.
-- Live remote Supabase RLS & CRUD suite (`verify_phase4_live.mjs`, 3 temp users cleaned up, `businesses_after=1` leaving owner untouched): **`6/6 PASS`** (producer draft/publish/edit/pause/archive, buyer public join with no private details/`created_by`, direct `reserved_quantity` blocked `42501`, buyer requirement draft privacy & baseline `42501`, both-role dual CRUD + draft delete, archive-then-delete). *(Note: first two attempts hit transient `UND_ERR_CONNECT_TIMEOUT` reaching `104.18.38.10:443`; third run passed `6/6`.)*
-- Final `npm run lint`, `npm run typecheck`, `npm run build` executed after import path adjustment (see Phase 4 report).
-- **Not executed:** Interactive browser click-through & multi-viewport visual screenshots (`375px`, `768px`, `1024px`, `1440px`) — Chrome remote debugging not enabled in this environment.
+- **Latest automated checks (after Buyer Demand filter enhancement):**
+  - `npm run lint`: Passed (`exit 0`, 0 errors/warnings).
+  - `npm run typecheck`: Passed (`exit 0`).
+  - `npm test`: Passed (`45/45` tests across `12` suites, `exit 0` — covering unit conversions, `getCompatibleUnits`/`normalizeUnitPrice`, eligibility boundaries, procurement math, auth/business validation, listing/requirement schemas, search sanitization, Supply unit/filter parsing, and Buyer Demand validation/range/price/sorting/URL reset).
+  - `npm run build`: Passed (`exit 0`, `23/23` routes compiled with Turbopack).
+- **Live remote Supabase verification scripts (temp records cleaned up; owner business untouched at `1`):**
+  - Phase 4 RLS & CRUD (`verify_phase4_live.mjs`): **`6/6 PASS`** (producer draft/publish/edit/pause/archive, buyer public join with no private details/`created_by`, direct `reserved_quantity` blocked `42501`, buyer requirement draft privacy & baseline `42501`, both-role dual CRUD + draft delete, archive-then-delete). *(Note: first two attempts hit transient `UND_ERR_CONNECT_TIMEOUT` reaching `104.18.38.10:443`; third run passed `6/6`.)*
+  - Combined marketplace filter test (`verify_marketplace_filters_live.mjs`): **`6/6 PASS`** (`copper` + `Paper & Packaging` → `0`, `unit='kg'`, `unit='t'`, `location='Pune'`, `USD & maxPrice=10`, and reverse marketplace combined filters).
+  - Reverse marketplace filter, privacy & sort test (`verify_reverse_marketplace_filters_live.mjs`): **`6/6 PASS`** (`conventional_baseline_price_per_unit` denied by PostgreSQL column grant, compatible-unit query excludes volume, `minQty`+`maxQty` across `kg`/`t`, `minPrice=$290/t` matches `$0.29/kg` and `$500/t` while excluding `null`/INR/volume, `price_desc`/`price_asc` with `null` last, `qty_desc`/`qty_asc` normalization).
+- **Earlier Phase 4 static/HTTP checks (initial Phase 4 implementation):**
+  - `.next/static` secret-leak scan (49 files): `0` leaks.
+  - `.select("*")` audit across `src/`: `0` executable calls (only warning comments in `src/lib/db/queries.ts` and `src/lib/db/marketplace.ts`).
+  - `UI_PHASE_REFS` across `(app)` and Phase 4 feature components: `0` internal phase numbers exposed.
+  - Unauthenticated HTTP route smoke checks (`next start -p 3001`, stopped cleanly afterward): all 7 new routes returned `HTTP 307` → `/login?next=...`.
+- **Owner-performed verification (recorded as manual checks, not agent-executed automated tests):**
+  - All `13` owner-performed marketplace filter regression checks passed.
+  - Final owner confirmation that the marketplace is working, including the marketplace filter bug fixes and the enhanced **Buyer Demand** filters.
+- **Not executed by agent:** Automated interactive browser click-through and multi-viewport visual screenshots (`375px`, `768px`, `1024px`, `1440px`) — Chrome remote debugging was unavailable in this environment.
 - **Database changes:** None (zero migrations added or modified; `supabase/seed.sql` not loaded).
+
+### Remaining Limitations & Notes
+- **Supply marketplace 100-candidate filtering limit:** `searchSupplyMarketplace` (`src/lib/db/marketplace.ts`) still fetches up to `100` candidate rows (`limit(100)`) before in-memory post-filtering when `industry` or cross-unit `requiredQuantity` eligibility filtering is active.
+- **Reverse marketplace scan cap:** `searchReverseMarketplace` scans up to `5,000` active matching rows in deterministic batches of `500` when `industry`, quantity range, minimum target price, or cross-unit sorting is active. If exceeded, the UI displays an explicit warning banner (`isTruncated`) rather than silently presenting partial results as exhaustive. Moving cross-unit comparison into a PostgreSQL RPC can remove both caps at larger scale.
+- **Buyer-private baseline price:** `conventional_baseline_price_per_unit` remains intentionally deferred from buyer requirement forms/queries (planned for Phase 6 procurement calculator with owner-only access).
+- **Deferred from Phase 3.1:** Concurrent simultaneous onboarding submissions from the exact same unonboarded user remain unguarded at the DB level because multi-business memberships are permitted.
+- **Phase 4 Status:** Completed for hackathon V1 scope. **Phase 5 is ready to begin.**
 
 ## Phase 3.1 Log — Critical Onboarding Bug Fix (2026-12-19)
 

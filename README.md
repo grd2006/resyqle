@@ -4,7 +4,7 @@
 
 Resyqle is an AI-powered B2B circular resource intelligence and exchange platform that connects businesses generating waste with businesses that can utilize that waste as a resource.
 
-> **Status:** Phase 4 — Core Two-Way Marketplace implemented (waste listings CRUD, buyer requirements CRUD, supply & reverse marketplace with search/filters, detail pages, deterministic quantity eligibility checker, activated dashboard/navigation — see [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md)). AI pipelines, procurement calculator UI, material comparison UI, and exchange workflows are **not yet implemented**.
+> **Status:** Phase 4 Complete — Core Two-Way Marketplace finalized (waste listings & buyer requirements CRUD, supply & reverse marketplace with URL-synchronized search/filters, compatible unit conversions, Buyer Demand quantity range & target price filters/sorting, deterministic MOQ & stock eligibility checker — see [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md)). Phase 5 (AI pipelines), procurement calculator UI, material comparison UI, and exchange workflows are **not yet implemented**.
 
 ## Technology Stack
 

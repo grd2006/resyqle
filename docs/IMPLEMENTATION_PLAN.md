@@ -38,16 +38,18 @@ This phased plan tracks planned milestones from initialization to Vercel deploym
 - Verified via agent checks (`lint`, `typecheck`, `25/25` unit tests, `build`, dev/prod cookie SSR checks, secret-leak scan) and **11/11 owner-performed manual browser checks** (recorded in `docs/DEVELOPMENT_PROGRESS.md`).
 - *Deferred improvement:* Concurrent simultaneous onboarding requests from the exact same unonboarded user remain unguarded at the DB level because multi-business memberships are permitted.
 
-## Phase 4 — Core Two-Way Marketplace (Implemented — Owner Manual Browser QA Recommended)
+## Phase 4 — Core Two-Way Marketplace (Completed)
 
 - Waste producer manual listing CRUD (`/listings`, `/listings/new`, `/listings/[id]/edit`) with single shared measurement unit, numeric textboxes, suggested free-text description template, inventory protection awareness, pause/archive, and guarded deletion.
 - Resource buyer manual material requirement CRUD (`/requirements`, `/requirements/new`, `/requirements/[id]/edit`) with intended application, acceptable alternatives, public budget guidance (private baseline benchmark deferred), pause/archive, and guarded deletion.
-- Supply marketplace and reverse demand marketplace (`/marketplace?view=supply|demand`) with search, category/industry/location/unit/quantity/price filters, safe sorting, and bounded pagination.
+- Supply marketplace and reverse demand marketplace (`/marketplace?view=supply|demand`) with controlled URL-synchronized filter state (`MarketplaceFiltersBar`), search, category/industry/location/unit filters, Supply quantity eligibility & max-price filters, Buyer Demand quantity range (`minQty`/`maxQty`) & minimum target price per unit (`minPrice`) filters, compatible unit conversion, safe currency/unit-normalized sorting, and bounded pagination.
 - Listing and requirement detail pages (`/marketplace/listings/[id]`, `/marketplace/requirements/[id]`) with advisory deterministic quantity eligibility checker on listings.
 - Activated `Marketplace`, `My Listings`, and `My Requirements` navigation links and live dashboard cards/CTAs.
-- Proper loading, empty, error, and confirmation dialog states adhering to `Premium Sustainable SaaS`.
+- Proper loading, empty, error, inline validation, and confirmation dialog states adhering to `Premium Sustainable SaaS`.
+- Verified via agent checks (`lint`, `typecheck`, `45/45` unit tests, `23/23` route build, live Phase 4 RLS/CRUD `6/6`, combined filter tests `6/6`, reverse marketplace filter/privacy/sort tests `6/6`) plus **13/13 owner-performed marketplace filter regression checks** and final owner confirmation that the marketplace is working.
+- *Known limitations:* Supply marketplace post-filtering still caps candidate fetch at `100` rows when `industry` or cross-unit `requiredQuantity` filtering is active; Buyer Demand scans up to `5,000` active matching rows in deterministic batches with an explicit warning banner if truncated.
 
-## Phase 5 — Shared AI Infrastructure & Intelligence Pipelines
+## Phase 5 — Shared AI Infrastructure & Intelligence Pipelines (Ready to Begin)
 
 - Build unified server-only Gemini API and Gemini Embeddings wrapper in `src/lib/ai/` with Zod structured output validation.
 - Generate and store embeddings in `pgvector` for listings and requirements.
