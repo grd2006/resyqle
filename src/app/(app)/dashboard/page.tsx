@@ -1,0 +1,395 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import {
+  Package,
+  ClipboardList,
+  ArrowLeftRight,
+  CheckCircle2,
+  Sparkles,
+  Scale,
+  Store,
+  Building2,
+  User,
+  Lock,
+  Globe2,
+} from "lucide-react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Skeleton } from "@/components/ui/skeleton";
+import { PageHeader, SectionHeader } from "@/components/shared/page-header";
+import { EmptyState } from "@/components/shared/empty-state";
+import {
+  getActiveBusinessContext,
+  getAuthenticatedUser,
+  getDashboardCounts,
+} from "@/lib/db/queries";
+import { formatCapabilityLabel } from "@/lib/validation/business";
+
+export const metadata: Metadata = {
+  title: "Dashboard",
+};
+
+async function DashboardContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ welcome?: string }>;
+}) {
+  const params = await searchParams;
+  const user = await getAuthenticatedUser();
+  if (!user) redirect("/login");
+
+  const ctx = await getActiveBusinessContext(user.id, user.email ?? "");
+  if (!ctx) redirect("/onboarding");
+
+  const counts = await getDashboardCounts(ctx.business.id);
+  const displayName = ctx.profile?.full_name || user.email?.split("@")[0] || "there";
+  const roleLabel = formatCapabilityLabel(
+    ctx.business.is_producer,
+    ctx.business.is_buyer
+  );
+  const materialsCount = ctx.privateDetails?.raw_materials_used.length ?? 0;
+  const processesCount = ctx.privateDetails?.operational_processes.length ?? 0;
+  const hasOperationalContext = materialsCount > 0 || processesCount > 0;
+  const totalActivity =
+    counts.wasteListings +
+    counts.buyerRequirements +
+    counts.exchangeRequests +
+    counts.completedExchanges;
+
+  const metricCards = [
+    {
+      label: "Waste Listings",
+      value: counts.wasteListings,
+      icon: Package,
+      note: ctx.business.is_producer
+        ? "Listing creation coming soon"
+        : "Producer capability disabled",
+    },
+    {
+      label: "Buyer Requirements",
+      value: counts.buyerRequirements,
+      icon: ClipboardList,
+      note: ctx.business.is_buyer
+        ? "Requirement posting coming soon"
+        : "Buyer capability disabled",
+    },
+    {
+      label: "Exchange Requests",
+      value: counts.exchangeRequests,
+      icon: ArrowLeftRight,
+      note: "Exchange workflows coming soon",
+    },
+    {
+      label: "Completed Exchanges",
+      value: counts.completedExchanges,
+      icon: CheckCircle2,
+      note: "Verified from completed records only",
+    },
+  ];
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title={`Welcome, ${displayName}`}
+        description={`${ctx.business.name} · ${ctx.business.industry}`}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/profile" />}
+            >
+              <User />
+              Personal Profile
+            </Button>
+            <Button
+              variant="default"
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/settings/business" />}
+            >
+              <Building2 />
+              Business Settings
+            </Button>
+          </>
+        }
+      />
+
+      {params.welcome === "1" ? (
+        <Alert variant="success">
+          <CheckCircle2 />
+          <AlertDescription>
+            Your business profile for <strong>{ctx.business.name}</strong> is
+            ready. You can refine your public details and private operational
+            context anytime from Business Settings.
+          </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {/* Real authorized counts (zero fabricated metrics) */}
+      <section aria-label="Workspace counts" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {metricCards.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Card key={item.label} className="p-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {item.label}
+                </p>
+                <span className="flex size-8 items-center justify-center rounded-lg bg-surface-soft text-primary">
+                  <Icon className="size-4" />
+                </span>
+              </div>
+              <p className="mt-3 font-heading text-3xl font-bold tabular-nums text-forest">
+                {item.value}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{item.note}</p>
+            </Card>
+          );
+        })}
+      </section>
+
+      {/* Business profile status summary */}
+      <section className="grid gap-5 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle>Business profile overview</CardTitle>
+                <CardDescription>
+                  Authoritative status from your PostgreSQL workspace.
+                </CardDescription>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="soft">{roleLabel}</Badge>
+                <Badge
+                  variant={ctx.business.is_published ? "success" : "neutral"}
+                >
+                  {ctx.business.is_published ? (
+                    <>
+                      <Globe2 className="size-3" /> Published
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="size-3" /> Unpublished
+                    </>
+                  )}
+                </Badge>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="grid gap-4 sm:grid-cols-2">
+            <div className="rounded-lg border border-border bg-background p-4">
+              <p className="text-xs font-medium text-muted-foreground">
+                Classification &amp; location
+              </p>
+              <p className="mt-1.5 text-sm font-medium text-foreground">
+                {ctx.business.industry} · {ctx.business.business_type}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {[ctx.business.city, ctx.business.state_region, ctx.business.country]
+                  .filter(Boolean)
+                  .join(", ")}
+              </p>
+            </div>
+            <div className="rounded-lg border border-border bg-surface-soft/50 p-4">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-forest">
+                <Lock className="size-3 text-primary" />
+                Private operational context
+              </p>
+              <p className="mt-1.5 text-sm font-medium text-foreground tabular-nums">
+                {materialsCount} raw materials · {processesCount} processes
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                Isolated from public marketplace profiles via RLS.
+              </p>
+            </div>
+            {ctx.business.description ? (
+              <p className="sm:col-span-2 text-sm leading-relaxed text-ink-secondary">
+                {ctx.business.description}
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        <Card className="bg-surface-soft/60 border-border">
+          <CardHeader>
+            <CardTitle>Getting started</CardTitle>
+            <CardDescription>
+              Prepare your profile for upcoming marketplace and AI phases.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+              <span className="text-forest">
+                Account verified &amp; business onboarded ({roleLabel})
+              </span>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2
+                className={
+                  hasOperationalContext
+                    ? "mt-0.5 size-4 shrink-0 text-success"
+                    : "mt-0.5 size-4 shrink-0 text-muted-foreground/50"
+                }
+              />
+              <span
+                className={
+                  hasOperationalContext ? "text-forest" : "text-ink-secondary"
+                }
+              >
+                {hasOperationalContext
+                  ? "Operational materials and processes recorded"
+                  : "Add raw materials and processes in Business Settings"}
+              </span>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <Badge variant="neutral" className="mt-0.5 text-[0.65rem]">
+                Role
+              </Badge>
+              <span className="text-xs text-ink-secondary">
+                Your membership permission is{" "}
+                <strong className="capitalize text-forest">
+                  {ctx.membership.role}
+                </strong>
+                . Capabilities ({roleLabel}) control workspace tools; membership
+                role controls edit permissions.
+              </span>
+            </div>
+            {!hasOperationalContext ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-2 w-full"
+                nativeButton={false}
+                render={<Link href="/settings/business" />}
+              >
+                Complete operational context
+              </Button>
+            ) : null}
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Role-aware Upcoming Capabilities */}
+      <section className="space-y-4">
+        <SectionHeader
+          title="Planned workspace capabilities"
+          description="Preview of upcoming Resyqle tools tailored to your business role."
+        />
+        <div className="grid gap-4 md:grid-cols-3">
+          {ctx.business.is_producer ? (
+            <>
+              <UpcomingCard
+                icon={<Package className="size-4" />}
+                title="Create a waste listing"
+                description="List available stock, MOQ, single shared unit, price, and free-text material details."
+              />
+              <UpcomingCard
+                icon={<Sparkles className="size-4" />}
+                title="Discover valuable waste streams"
+                description="Surface overlooked industrial by-products from your private operational context."
+              />
+              <UpcomingCard
+                icon={<Store className="size-4" />}
+                title="Explore buyer requirements"
+                description="Browse active demand on the reverse marketplace to find compatible buyers."
+              />
+            </>
+          ) : null}
+          {ctx.business.is_buyer ? (
+            <>
+              <UpcomingCard
+                icon={<ClipboardList className="size-4" />}
+                title="Post a resource requirement"
+                description="Publish required material, quantity, unit, intended application, and optional budget."
+              />
+              <UpcomingCard
+                icon={<Sparkles className="size-4" />}
+                title="Discover alternative resources"
+                description="Identify waste-derived inputs and substitution trade-offs for your processes."
+              />
+              <UpcomingCard
+                icon={<Scale className="size-4" />}
+                title="Compare procurement options"
+                description="Evaluate gross yield-adjusted quantities, transport, processing, and total cost."
+              />
+            </>
+          ) : null}
+        </div>
+      </section>
+
+      {totalActivity === 0 ? (
+        <EmptyState
+          icon={<ArrowLeftRight className="size-5" />}
+          title="No marketplace activity yet"
+          description="Listings, requirements, and exchange requests will appear here as those tools become available. Your business foundation and security boundaries are ready."
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function UpcomingCard({
+  icon,
+  title,
+  description,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+}) {
+  return (
+    <Card className="bg-surface/80 p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex size-8 items-center justify-center rounded-lg border border-border bg-surface-secondary text-ink-secondary">
+          {icon}
+        </span>
+        <Badge variant="neutral">Coming soon</Badge>
+      </div>
+      <h3 className="mt-4 font-heading text-sm font-semibold text-foreground">
+        {title}
+      </h3>
+      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+        {description}
+      </p>
+    </Card>
+  );
+}
+
+export default function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ welcome?: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-6">
+          <Skeleton className="h-14 w-64" />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Skeleton className="h-28 rounded-xl" />
+            <Skeleton className="h-28 rounded-xl" />
+            <Skeleton className="h-28 rounded-xl" />
+            <Skeleton className="h-28 rounded-xl" />
+          </div>
+          <Skeleton className="h-56 rounded-xl" />
+        </div>
+      }
+    >
+      <DashboardContent searchParams={searchParams} />
+    </Suspense>
+  );
+}

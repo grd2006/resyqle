@@ -5,7 +5,7 @@
 
 This phased plan tracks planned milestones from initialization to Vercel deployment. Detailed sub-tasks can be refined at the start of each phase.
 
-## Phase 1 — Project Initialization (Current)
+## Phase 1 — Project Initialization (Completed)
 
 - Inspect workspace and toolchain.
 - Initialize Next.js App Router project with TypeScript (strict mode), Tailwind CSS, ESLint, `src/`, and `@/*` alias.
@@ -26,20 +26,24 @@ This phased plan tracks planned milestones from initialization to Vercel deploym
 - Create clearly labeled synthetic seed data (`supabase/seed.sql`, not yet loaded remotely).
 - Verify live remote RLS, privacy isolation, last-owner safeguard, concurrent inventory reservation, snapshot immutability, rollback, and `pgvector` semantic search (`11/11` passed; temporary test records cleaned up).
 
-## Phase 3 — Authentication, Business Profiles & Deterministic Validation
+## Phase 3 — Visual Design System, Authentication, Business Onboarding & Application Shell (Completed — Verified in Phase 3.1)
 
-- Implement authentication flows (sign up, sign in, sign out, protected routes).
-- Implement business profile creation and editing (producer/buyer operational info separated across `businesses` and `business_private_details`).
-- Complete remaining Zod validation schemas for profiles, listings, requirements, and exchanges (building on Phase 2 measurement unit and procurement calculator logic).
-- Confirm generated `src/types/database.types.ts` integration and run remaining end-to-end invariant tests.
+- Implement `Premium Sustainable SaaS` design tokens (`src/app/globals.css`), `Manrope` + `Inter` fonts (`src/app/layout.tsx`), shadcn/ui (`base-nova`) primitives, custom theme-consistent scrollbars, and centralized `BrandMark`.
+- Implement authentication flows (`/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/auth/callback`), Zod validation, non-enumerating errors, and open-redirect protection.
+- Add lightweight route protection in `src/lib/supabase/proxy.ts` + authoritative server-side checks inside `<Suspense>` boundaries using `connection()` (Next.js 16 `cacheComponents` + `partialPrefetching`).
+- Implement 4-step business onboarding (`/onboarding`) mapped to `create_business_with_owner` and `business_private_details` (with safe client-side redirect and double-click guard).
+- Implement deep forest-green sidebar application shell (`src/components/layout/app-shell.tsx`), role-aware navigation, `/dashboard` with real authorized counts and `Coming soon` copy, `/profile`, and `/settings/business` (separating public vs. private fields and enforcing owner/admin edit permissions).
+- Replace temporary homepage with editorial `Premium Sustainable SaaS` landing page (`/`).
+- Document visual identity and scrollbar conventions in `docs/DESIGN_SYSTEM.md`.
+- Verified via agent checks (`lint`, `typecheck`, `25/25` unit tests, `build`, dev/prod cookie SSR checks, secret-leak scan) and **11/11 owner-performed manual browser checks** (recorded in `docs/DEVELOPMENT_PROGRESS.md`).
+- *Deferred improvement:* Concurrent simultaneous onboarding requests from the exact same unonboarded user remain unguarded at the DB level because multi-business memberships are permitted.
 
-## Phase 4 — Core Two-Way Marketplace
+## Phase 4 — Core Two-Way Marketplace (Ready to Begin)
 
 - Waste producer manual listing CRUD with single shared measurement unit and suggested free-text description template.
 - Resource buyer manual material requirement CRUD with procurement filters.
 - Supply marketplace and reverse demand marketplace browse/filter views.
-- Procurement cost calculator UI (numeric textboxes only, no sliders).
-- Proper loading, empty, and error states.
+- Proper loading, empty, and error states adhering to the `Premium Sustainable SaaS` design system.
 
 ## Phase 5 — Shared AI Infrastructure & Intelligence Pipelines
 
@@ -47,23 +51,23 @@ This phased plan tracks planned milestones from initialization to Vercel deploym
 - Generate and store embeddings in `pgvector` for listings and requirements.
 - Implement **Waste Discovery Engine** with producer confirmation workflow and listing conversion.
 - Implement **Resource Discovery Engine** based on buyer business activities.
-- Implement **Material Substitution Engine** with side-by-side comparison and trade-off explanations.
+- Implement **Material Substitution Engine** with trade-off explanations.
 - Implement **Intelligent Matching Engine** operating strictly after deterministic filtering.
 - Clearly label hypothetical AI suggestions vs. actual registered businesses/requirements.
 
-## Phase 6 — Exchange Management & Impact Tracking
+## Phase 6 — Procurement Cost Calculator & Material Comparison
+
+- Deterministic procurement cost calculator UI (numeric textboxes only, no sliders) covering usable qty, gross yield-adjusted qty, price, transport, processing, effective cost/usable unit, and savings vs. conventional procurement.
+- Side-by-side material comparison interface highlighting benefits, limitations, processing requirements, and trade-offs.
+
+## Phase 7 — Exchange Management & Impact Tracking
 
 - Implement exchange request, acceptance, rejection, cancellation, and completion lifecycle.
 - Integrate atomic stock updates preventing over-allocation and negative available quantities.
 - Implement impact tracking view (completed exchanges, exchanged quantities, producer revenue, estimated buyer savings) with no fabricated environmental claims.
 
-## Phase 7 — Visual Identity, UX Polish & Verification
+## Phase 8 — Polish, Verification & Deployment Readiness
 
-- Apply dedicated visual design phase across landing page, dashboards, and marketplace flows.
-- Responsive, accessibility, security, and performance review.
+- Cross-app responsive, accessibility, security, and performance review.
 - Verify no secrets leak to client bundles.
-
-## Phase 8 — Deployment Readiness
-
-- Configure environment variables on Vercel.
-- Run production build verification and end-to-end smoke checks against deployed Supabase + Gemini configuration.
+- Configure environment variables on Vercel, run production build verification, and execute end-to-end smoke checks against deployed Supabase + Gemini configuration.

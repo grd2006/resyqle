@@ -171,6 +171,19 @@ Server Service (src/server/services/)
                 └── Intelligent Matching Engine
 ```
 
+## 7. Phase 3 Auth, Routing & Shell Architecture
+
+- **Visual Direction:** `Premium Sustainable SaaS` (light-first `#F7F8F4`, deep forest-green sidebar `#122C24`, primary green `#287D55`, `Manrope` + `Inter`). See [docs/DESIGN_SYSTEM.md](DESIGN_SYSTEM.md).
+- **Supabase Auth (`@supabase/ssr`):** Email/password auth with `mailer_autoconfirm: false` (email confirmation required). No OAuth providers configured.
+- **Public routes:** `/`, `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/auth/callback` (handles both PKCE `?code=` and `?token_hash=&type=` verification).
+- **Protected routes:** `/onboarding`, `/dashboard`, `/profile`, `/settings/business`.
+- **Two-layer route protection:**
+  1. `src/proxy.ts` → `src/lib/supabase/proxy.ts` refreshes session cookies via `getClaims()` and redirects unauthenticated requests away from protected routes with zero database queries in Proxy.
+  2. Server Components and Server Actions perform authoritative `getUser()` and `business_members` checks (`src/lib/db/queries.ts`) behind `<Suspense>` boundaries (required by Next.js 16 `cacheComponents: true`).
+- **Explicit column selection:** `src/lib/db/queries.ts` centralizes `BUSINESS_PUBLIC_COLUMNS` (excludes `created_by`), `BUSINESS_PRIVATE_COLUMNS`, and `PROFILE_COLUMNS`. Never use `.select("*")` on `businesses`, `waste_listings`, or `buyer_requirements`.
+- **Business capabilities vs. membership roles:** `is_producer`/`is_buyer` govern role-aware navigation and workflows; `business_members.role` (`owner`, `admin`, `member`) governs profile editing permissions (enforced both server-side and by RLS).
+- **Onboarding atomicity:** `completeOnboardingAction` calls `create_business_with_owner` (with slug-collision retry and duplicate-membership guard), then persists `business_private_details` and optional `is_published` / `postal_code` updates with recoverable error messaging on partial failure.
+
 ## 6. Architectural Decisions Log
 
 | Decision | Rationale |

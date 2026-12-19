@@ -3,12 +3,28 @@ import { createServerClient } from "@supabase/ssr";
 import { getPublicEnv } from "@/lib/env/public";
 import type { Database } from "@/types/database.types";
 
+const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/onboarding",
+  "/profile",
+  "/settings",
+];
+
+const AUTH_PAGES = ["/login", "/register"];
+
+function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
 /**
- * Refreshes the authenticated Supabase session cookies on incoming requests.
- * Intended to be invoked by Next.js 16 `src/proxy.ts`.
+ * Refreshes the authenticated Supabase session cookies on incoming requests
+ * and performs lightweight unauthenticated/auth-page redirects without
+ * running expensive database queries in Proxy.
  *
- * Forwards both rotated auth cookies and `@supabase/ssr` v0.12+ cache-control
- * headers so CDNs and reverse proxies never cache user-specific responses.
+ * Authoritative authentication and business-membership authorization checks
+ * are ALWAYS enforced in Server Components and Server Actions.
  */
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
@@ -50,7 +66,24 @@ export async function updateSession(request: NextRequest) {
 
   // Trigger token validation / refresh early via `getClaims()` rather than
   // trusting raw cookie state from `getSession()`.
-  await supabase.auth.getClaims();
+  const { data } = await supabase.auth.getClaims();
+  const isAuthenticated = Boolean(data?.claims?.sub);
+  const { pathname, search } = request.nextUrl;
+
+  if (!isAuthenticated && isProtectedPath(pathname)) {
+    const loginUrl = new URL("/login", request.url);
+    const nextPath = `${pathname}${search}`;
+    if (nextPath !== "/dashboard") {
+      loginUrl.searchParams.set("next", nextPath);
+    }
+    return NextResponse.redirect(loginUrl);
+  }
+
+  // Note: `/reset-password`, `/verify-email`, and `/auth/callback` are allowed
+  // in both states so confirmation & password recovery flows work seamlessly.
+  if (isAuthenticated && AUTH_PAGES.includes(pathname)) {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
+  }
 
   return supabaseResponse;
 }

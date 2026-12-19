@@ -10,12 +10,103 @@
 | 1 | Project Initialization | Completed |
 | 2 | Database Architecture and Supabase Integration | Completed (see Phase 2.1 Log) |
 | 2.1 | Database Deployment and Verification | Completed |
-| 3 | Authentication, Business Profiles & Deterministic Validation | Not Started |
-| 4 | Core Two-Way Marketplace | Not Started |
+| 3 | Visual Design System, Auth, Onboarding & App Shell | Completed |
+| 3.1 | Critical Onboarding Bug Fix & Final Scrollbar Polish | Completed |
+| 4 | Core Two-Way Marketplace (Waste Listings, Buyer Requirements, Supply & Reverse Marketplaces) | Ready to Begin |
 | 5 | Shared AI Infrastructure & Intelligence Pipelines | Not Started |
-| 6 | Exchange Management & Impact Tracking | Not Started |
-| 7 | Visual Identity, UX Polish & Verification | Not Started |
-| 8 | Deployment Readiness | Not Started |
+| 6 | Procurement Cost Calculator & Material Comparison | Not Started |
+| 7 | Exchange Management & Impact Tracking | Not Started |
+| 8 | Polish, Verification & Deployment Readiness | Not Started |
+
+## Phase 3.1 Log — Critical Onboarding Bug Fix (2026-12-19)
+
+### Root Causes Confirmed (via `.next/dev/logs/next-development.log`, `io.md`, `GoTrueClient.js`, and remote DB inspection)
+1. **`Date.now()` Blocking Route error (`/onboarding` at `00:07:10.624`, `/dashboard` at `00:22:00.220`):** With `cacheComponents: true` and `partialPrefetching: true` enabled in Next.js `16.5.3`, `await cookies()` resolves during runtime prerendering, after which `@supabase/auth-js` (`GoTrueClient.__loadSession()`) executes synchronous `Date.now()` for JWT expiry checks before any explicit request-time boundary.
+2. **Stuck `Create Business` button (related):** Remote DB inspection proved the owner's submission **succeeded completely and atomically** (`1` business with `is_producer=true`, `is_buyer=true`, `is_published=true`, `1` `owner` membership, `1` `business_private_details` row with contact email & website, zero duplicates). However, `completeOnboardingAction` called `redirect("/dashboard?welcome=1")`, which `OnboardingWizard` caught and re-threw inside an `async onSubmit` handler while leaving `isSubmitting = true` permanently, as `/dashboard` simultaneously hit the exact same `Date.now()` Blocking Route error.
+3. **Additional warning observed in dev log:** `scroll-behavior: smooth` on `<html>` without `data-scroll-behavior="smooth"`.
+
+### Fixes Implemented
+- `src/lib/db/queries.ts`: Added `import { connection } from "next/server";` and `await connection();` at the start of `getAuthenticatedUser()` (protecting `/onboarding`, `(app)/layout`, `/dashboard`, `/profile`, and `/settings/business` from one centralized boundary while guaranteeing auth checks cannot be placed inside `"use cache"`).
+- `src/features/onboarding/actions.ts`: Replaced `redirect()` calls inside `completeOnboardingAction` with typed discriminated return objects (`{ status: "success", redirectTo }` or `{ status: "error", message, fieldErrors?, partialBusinessId?, redirectTo? }`).
+- `src/features/onboarding/onboarding-wizard.tsx`: Switched to `useRouter()` (`router.replace(res.redirectTo); router.refresh();`), added `submittedRef` guard against duplicate rapid clicks, and reset `isSubmitting` cleanly on every error path without catching/re-throwing `NEXT_REDIRECT`.
+- `src/app/layout.tsx`: Added `data-scroll-behavior="smooth"` to `<html>` to clear the Next.js 16 warning.
+- `src/lib/validation/__tests__/phase3.test.ts`: Added regression test for full `businessOnboardingSchema` confirmation and `Other` industry validation.
+
+### Verification Results
+- Dev mode (`http://localhost:3000`, live authenticated SSR cookies):
+  - `GET /onboarding` (unonboarded user) → `HTTP 200` (wizard rendered, no `Date.now()` error).
+  - `producer`, `buyer`, and `both` onboarding RPC + private details → all `PASS`.
+  - `GET /dashboard`, `/profile`, `/settings/business` (onboarded user) → all `HTTP 200` (no `Date.now()` error).
+  - `DEV_LOG_NEW_DATE_NOW_ERRORS=false` (zero new blocking errors appended to `.next/dev/logs/next-development.log`).
+- Production mode (`next start -p 3001`, live authenticated SSR cookies):
+  - Unauthenticated `/onboarding`, `/dashboard`, `/profile`, `/settings/business` → all `HTTP 307` to `/login` (with `?next=`).
+  - Authenticated `/onboarding` (no business) → `HTTP 200`; `/dashboard`, `/profile`, `/settings/business` (onboarded) → all `HTTP 200`.
+- Cleanup: All temporary test accounts and businesses deleted (`remaining_businesses_in_db=1`, preserving the owner's business untouched).
+- `npm run lint`: Passed (`exit 0`, 0 warnings).
+- `npm run typecheck`: Passed (`exit 0`).
+- `npm test`: Passed (`25/25` tests, 7 suites, `exit 0`).
+- `npm run build`: Passed (`exit 0`, Turbopack `2.4s`, 14/14 routes).
+- `.next/static` secret-leak scan (42 files): `0` leaks.
+- **Owner-Performed Manual Browser Verification (11/11 Passed — recorded as manual checks, not agent-executed automated tests):**
+  1. Dashboard loads without errors.
+  2. Correct business information appears.
+  3. Personal profile opens.
+  4. Business settings opens.
+  5. Business details can be edited and saved.
+  6. Logout works.
+  7. Login redirects directly to dashboard.
+  8. Fresh account completes onboarding successfully.
+  9. Email verification works.
+  10. Password recovery works.
+  11. Mobile layout looks correct.
+- **Final Phase 3 Scrollbar Polish (completed prior to Phase 3 closeout):**
+  - Added theme-consistent semantic scrollbar tokens and cross-browser CSS rules in `src/app/globals.css` (light surfaces `#B5C8BC` / `#8DAA98`, forest-green sidebar `.scrollbar-forest` `#496B5C` / `#729584`, transparent tracks, rounded thumbs, hidden WebKit arrow buttons, Firefox `@supports` fallback, `forced-colors` accessibility revert).
+  - Applied `.scrollbar-forest` to desktop sidebar and mobile `Sheet` drawer; replaced internal phase numbers on `/dashboard` with user-friendly `Coming soon` messaging; updated `docs/DESIGN_SYSTEM.md`.
+  - Agent verification: `npm run lint` (`exit 0`), `npm run typecheck` (`exit 0`), `npm run build` (`exit 0`).
+- **Deferred improvement (preserved):** Two simultaneous HTTP submissions from the exact same unonboarded user could theoretically race past the pre-RPC membership check because the schema permits multi-business memberships (no DB migration added). If strict single-business-per-user enforcement is desired later, add a minimal advisory-lock or unique constraint migration.
+- **Phase 3 & Phase 3.1 Status:** Completed for hackathon V1 scope. **Phase 4 is ready to begin.**
+
+## Phase 3 Log (2026-12-19)
+
+### Completed
+- **Visual Design System (`Premium Sustainable SaaS`):**
+  - Supersedes earlier Industrial Tech / dark-first directions; documented in `docs/DESIGN_SYSTEM.md`.
+  - Updated `src/app/globals.css` with semantic tokens (`#F7F8F4`, `#FFFFFF`, `#F0F3EE`, `#E5EFE7`, `#DCE5DE`, `#C5D3C8`, `#122C24`, `#287D55`, `#206645`, `#244238`, `#C8E8B5`) and WCAG AA-tuned muted (`#57675E`), warning (`#8A5306`), and info (`#1D4ED8`) text colors.
+  - Loaded `Manrope` and `Inter` via `next/font/google` in `src/app/layout.tsx` with reliable system fallbacks and global `<MotionConfig reducedMotion="user">`.
+  - Created/updated Base UI / shadcn/ui primitives under `src/components/ui/` (`button`, `input`, `password-input`, `textarea`, `label`, `select`, `checkbox`, `card`, `badge`, `separator`, `alert`, `skeleton`, `progress`, `avatar`, `sheet`, `dropdown-menu`).
+  - Created shared components under `src/components/shared/` (`brand-mark`, `toast`, `page-header`, `empty-state`, `form-error`, `resource-flow-graphic`).
+- **Authentication & Route Protection:**
+  - Read-only Supabase Auth settings check confirmed email/password enabled, `mailer_autoconfirm: false`, no OAuth providers enabled.
+  - Created `src/lib/validation/auth.ts` (Zod schemas, password non-trimming, `evaluatePasswordRules`, `safeRedirectPath` open-redirect protection) and `src/lib/validation/business.ts` (onboarding steps 1–4, personal & business profile schemas, `slugifyBusinessName`, `parseListInput`).
+  - Created centralized explicit-column server-only query layer `src/lib/db/queries.ts` (never calls `.select("*")` on `businesses`, `waste_listings`, or `buyer_requirements`).
+  - Updated `src/lib/supabase/proxy.ts` for lightweight unauthenticated redirects without DB queries in Proxy.
+  - Created `src/app/auth/callback/route.ts` (handles PKCE `code` and `token_hash`/`type` verification).
+  - Created `src/features/auth/actions.ts`, `auth-shell.tsx`, `auth-forms.tsx`, and routes `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`.
+- **Business Onboarding (`/onboarding`):**
+  - 4-step wizard (`Role` → `Business` → `Operations` → `Review`) with `create_business_with_owner` RPC, slug collision retry, duplicate-membership guard, explicit public/private visibility separation, and recoverable partial-failure handling.
+- **Application Shell, Dashboard & Profiles:**
+  - Deep forest-green sidebar (`#122C24`) + light header + mobile `Sheet` drawer (`src/components/layout/app-shell.tsx`) with role-aware navigation (upcoming modules non-clickable and marked `Soon`).
+  - `/dashboard` displaying real authorized counts (`waste_listings`, `buyer_requirements`, `exchange_requests`, `exchanges`), profile status, and honest upcoming capability previews.
+  - `/profile` and `/settings/business` with owner/admin edit enforcement, read-only `member` view, and clear public vs. private visual separation.
+- **Landing Page (`/`):**
+  - Replaced temporary homepage with editorial `Premium Sustainable SaaS` landing page, original geometric `ResourceFlowGraphic`, honest `Live` vs `Phase 4–6` labels, forest-green closing CTA, and clean footer (zero fabricated metrics, testimonials, or logos).
+- **Error & 404 boundaries:** Added `src/app/not-found.tsx` and `src/app/error.tsx`.
+- **Unit tests:** Added `src/lib/validation/__tests__/phase3.test.ts` (7 new tests; 24 total including existing 17 domain tests).
+
+### Verification Results
+- `npm run typecheck`: Passed (`exit 0`).
+- `npm run lint`: Passed (`exit 0`, 0 warnings).
+- `npm test`: Passed (`24/24` tests, 7 suites, `exit 0`).
+- `npm run build`: Passed (`exit 0`, Turbopack `1.36s`, 14/14 routes generated; fixed `new Date()` in `AuthShell` for `cacheComponents` compatibility).
+- `.next/static` secret-leak scan (42 files): `0` leaks.
+- `.select("*")` audit across `src/`: `0` executable calls (only warning comment in `src/lib/db/queries.ts`).
+- HTTP route smoke check (`npm run start`): all 6 public routes returned `HTTP 200`; all 4 protected routes redirected `HTTP 307` to `/login` (with `?next=`); `/auth/callback` with missing params redirected safely to `/login?error=...`.
+- Live Phase 3 DB/Auth verification (`verify_phase3_live.mjs`, 3 temp users cleaned up afterward, `businesses_left=0`): **`5/5 PASS`** (`handle_new_user` metadata + personal profile RLS, `create_business_with_owner` + public/private updates, explicit column queries + zero counts, owner vs. member/outsider business edit RLS, non-enumerating invalid login).
+
+### Not Yet Executed / Pending Owner Action
+- **Browser visual QA & screenshots:** Blocked because Chrome remote debugging was not enabled (`DevToolsActivePort` missing). No Playwright/browser binaries installed.
+- **End-to-end email delivery testing** (signup confirmation & password recovery email inbox click-through) — requires Supabase Dashboard Site URL / Redirect URL configuration and email delivery check.
+- No database migrations were added or modified in Phase 3; no seed data loaded; no Git commit or push created.
 
 ## Phase 2.1 Log (2026-12-19)
 
