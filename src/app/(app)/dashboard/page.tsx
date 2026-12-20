@@ -260,7 +260,7 @@ async function DashboardContent({
           <CardHeader>
             <CardTitle>Getting started</CardTitle>
             <CardDescription>
-              Prepare your profile for upcoming marketplace and AI phases.
+              Keep your operational profile complete for better discovery and matching.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
@@ -319,11 +319,11 @@ async function DashboardContent({
       {/* Role-aware Marketplace & Upcoming Capabilities */}
       <section className="space-y-4">
         <SectionHeader
-          title="Workspace actions & capabilities"
+          title="Workspace actions"
           description={
             savedRecommendations > 0
-              ? `Use live marketplace and AI intelligence tools (${savedRecommendations} saved advisory recommendation${savedRecommendations === 1 ? "" : "s"}).`
-              : "Use live marketplace and AI intelligence tools now, or preview upcoming comparison and exchange features."
+              ? `Launch marketplace, AI intelligence, procurement, and exchange workflows (${savedRecommendations} saved advisory recommendation${savedRecommendations === 1 ? "" : "s"}).`
+              : "Launch marketplace, AI intelligence, procurement, and exchange workflows."
           }
         />
         <div className="grid gap-4 md:grid-cols-3">
@@ -405,6 +405,13 @@ async function DashboardContent({
               />
             </>
           ) : null}
+          <ActionCard
+            icon={<ArrowLeftRight className="size-4" />}
+            href="/exchanges"
+            cta="Manage exchanges"
+            title="Manage exchange requests"
+            description="Review incoming or outgoing requests, track reserved stock, and complete exchanges atomically."
+          />
         </div>
       </section>
 

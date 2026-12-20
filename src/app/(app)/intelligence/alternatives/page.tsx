@@ -18,6 +18,8 @@ import { getRecentRecommendations } from "@/lib/db/intelligence";
 import { createClient } from "@/lib/supabase/server";
 import type { SubstitutionAlternative } from "@/lib/ai/schemas";
 
+export const maxDuration = 60;
+
 export const metadata: Metadata = {
   title: "Material Alternatives",
 };

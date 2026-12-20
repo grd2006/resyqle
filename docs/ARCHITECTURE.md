@@ -173,6 +173,13 @@ Intelligence Server Actions (src/features/intelligence/actions.ts)
         └─► Persistence: discovery_recommendations (private) & matches (sparse eligible pairs only)
 ```
 
+## 11. Phase 8 Public Presentation & Production Deployment Notes (Completed)
+
+- **Public indexing & social metadata:** `src/app/icon.svg` mirrors `BrandMark` (default Next.js `favicon.ico` removed); `src/app/opengraph-image.tsx` generates a 1200×630 PNG social card via `next/og`; `src/app/layout.tsx` configures `metadataBase` (from `NEXT_PUBLIC_SITE_URL` when set), Open Graph, and Twitter metadata; `src/app/robots.ts` allows `/` and disallows all private/auth prefixes.
+- **Public landing page (`/`):** Remains statically prerenderable under `cacheComponents: true` while `src/features/landing/landing-auth-nav.tsx` performs a lightweight non-blocking client auth check to surface **Open Dashboard** for signed-in visitors.
+- **Vercel runtime config:** Exports `maxDuration = 60` on the three AI pages (`/intelligence/discovery`, `/intelligence/alternatives`, `/intelligence/matches`) to cover the 45-second bounded AI deadline. No `vercel.json` required.
+- **Minimal production secrets:** `createAdminClient()` / `SUPABASE_SERVICE_ROLE_KEY` is not referenced in any ordinary runtime route, Server Action, or AI service and should be omitted from Vercel production environment variables. See [docs/DEMO_GUIDE.md](DEMO_GUIDE.md) for deployment, Supabase Auth redirect URLs, optional synthetic demo SQL, and smoke test steps.
+
 ## 10. Phase 7 Exchange Management & Impact Tracking Architecture (Completed & Accepted)
 
 - **Status:** Accepted by the owner based on `68/68` automated tests (`22` suites), `20/20` live remote Supabase integration tests (including concurrent inventory reservation and buyer-private benchmark isolation), `32/32` compiled production routes, `0` credential leaks across `45` static files, `0` HTML nesting violations, and verified synthetic test-data cleanup. Exhaustive manual browser verification was explicitly waived due to hackathon time constraints. **Resyqle V1 feature implementation is complete** (no new dependencies or database migrations).

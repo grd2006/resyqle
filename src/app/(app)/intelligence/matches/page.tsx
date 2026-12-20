@@ -12,6 +12,8 @@ import { getMyListings, getMyRequirements } from "@/lib/db/marketplace";
 import { getBusinessEmbeddingCoverage } from "@/server/services/embeddings";
 import { createClient } from "@/lib/supabase/server";
 
+export const maxDuration = 60;
+
 export const metadata: Metadata = {
   title: "Smart Matches",
 };

@@ -79,8 +79,12 @@ This phased plan tracks planned milestones from initialization to Vercel deploym
 - Verified via `npm run lint`, `npm run typecheck`, `npm test` (`68/68` automated tests across `22` suites), `npm run build` (`32/32` production routes compiled), secret scan (`0` leaks across `45` static files), `.select("*")` / `UI_PHASE_REFS` / HTML nesting audits (`0` violations), and `20/20` live remote Supabase integration tests (including concurrent inventory reservation, buyer-private benchmark isolation, and successful synthetic test-data cleanup).
 - Accepted by the owner based on automated and live integration verification; exhaustive manual browser verification was explicitly waived due to hackathon time constraints. **Resyqle V1 feature implementation is complete.**
 
-## Phase 8 — Polish, Verification & Deployment (Ready to Begin)
+## Phase 8 — Polish, Verification & Deployment (Completed — Ready for Vercel Deployment)
 
-- Cross-app responsive, accessibility, security, and performance review.
-- Verify no secrets leak to client bundles.
-- Configure environment variables on Vercel, run production build verification, and execute end-to-end smoke checks against deployed Supabase + Gemini configuration.
+- Upgraded public landing page (`/`) with all 9 judge-ready sections, exact Resyqle tagline and hero copy, `LandingAuthNav` client auth awareness, honest impact framing, and zero internal phase references.
+- Added original `src/app/icon.svg` favicon (removed default `favicon.ico`), `src/app/opengraph-image.tsx` 1200×630 social preview, `metadataBase` + Open Graph / Twitter metadata in `src/app/layout.tsx`, and `src/app/robots.ts` disallowing private routes.
+- Updated stale `/dashboard` copy and added direct **Manage exchanges** quick action card.
+- Exported `maxDuration = 60` on `/intelligence/discovery`, `/intelligence/alternatives`, and `/intelligence/matches` so Vercel Serverless Functions accommodate the 45-second bounded AI deadline without needing `vercel.json`.
+- Confirmed `SUPABASE_SERVICE_ROLE_KEY` / `createAdminClient()` is unused in ordinary runtime (can be omitted on Vercel).
+- Created optional idempotent `supabase/demo_abs_scenario.sql` (not auto-executed), comprehensive [docs/DEMO_GUIDE.md](DEMO_GUIDE.md) (exact Vercel env vars, Supabase Auth redirect URLs, ABS demo script, 5–10 min smoke test), and judge-ready `README.md`.
+- Verified via `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, and all 6 security/hygiene audits (see `docs/DEVELOPMENT_PROGRESS.md`).

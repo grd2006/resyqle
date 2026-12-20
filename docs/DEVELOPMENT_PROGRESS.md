@@ -18,7 +18,41 @@
 | 6 | Procurement Cost Calculator & Material Comparison | Completed |
 | 6.1 | HTML Nesting & Deterministic ID Hydration Fixes | Completed |
 | 7 | Exchange Management & Impact Tracking | Completed & Accepted (V1 Features Complete) |
-| 8 | Polish, Verification & Deployment | Not Started (Ready to Begin) |
+| 8 | Polish, Verification & Deployment | Completed (Ready for Vercel Deployment) |
+
+## Phase 8 Log — Polish, Verification & Deployment Readiness (2026-12-20)
+
+### Completed
+- **Public Landing Page (`src/app/page.tsx` & `src/features/landing/landing-auth-nav.tsx`):**
+  - Replaced earlier Phase 3 placeholder labels with a judge-ready **Premium Sustainable SaaS** landing page covering Navigation, Hero (exact Resyqle tagline and value proposition, `ResourceFlowGraphic` labeled `Illustrative Diagram`), Problem, Solution, Core Capabilities (all 9 implemented V1 capabilities, zero internal phase numbers), How It Works (4 steps), Producer & Buyer Value, Honest Impact Measurement (no fabricated CO2/diversion/water/energy claims), Closing CTA, and Footer (working links only).
+  - Kept `/` statically prerenderable (`○ /`) under `cacheComponents: true` with a lightweight client auth check (`LandingAuthNav`) surfacing **Open Dashboard** for signed-in visitors.
+- **Branding, Metadata, Favicon & Indexing:**
+  - Added `src/app/icon.svg` matching `BrandMark` (removed default Next.js `src/app/favicon.ico`), `src/app/opengraph-image.tsx` (static 1200×630 PNG social card), `metadataBase` + Open Graph / Twitter metadata in `src/app/layout.tsx`, refined `src/config/site.ts` description, and added `src/app/robots.ts` disallowing private/auth prefixes.
+- **Dashboard & Vercel Runtime Readiness:**
+  - Replaced stale Phase 3/5 dashboard helper copy in `src/app/(app)/dashboard/page.tsx` and added a direct **Manage exchanges** quick action card.
+  - Exported `export const maxDuration = 60;` on `/intelligence/discovery`, `/intelligence/alternatives`, and `/intelligence/matches` so Vercel Serverless Functions accommodate the 45-second bounded AI generation deadline (no `vercel.json` needed).
+  - Confirmed `createAdminClient()` / `SUPABASE_SERVICE_ROLE_KEY` is **not** used in ordinary production runtime and can be omitted from Vercel environment variables.
+- **Demo Data, Deployment Guide & Judge-Ready README:**
+  - Added optional idempotent `supabase/demo_abs_scenario.sql` (`is_synthetic = true`, **Recycled ABS plastic regrind** + electronic enclosure buyer + copper wire offcuts + corrugated cardboard offcuts, INR pricing, eligible vs. ineligible stock examples, zero real companies/passwords/fake embeddings; **not** auto-executed against remote DB).
+  - Created `docs/DEMO_GUIDE.md` covering exact Vercel env vars, deployment steps, Supabase production Auth redirect URLs, 10-step ABS demo workflow, and 5–10 minute smoke test checklist.
+  - Overhauled `README.md` for hackathon judges with placeholders for live deployment URL and demo video URL, honest V1 limitations, and zero fabricated statistics.
+
+### Verification Results
+- `npm run lint`: Passed (`exit 0`, 0 errors/warnings).
+- `npm run typecheck`: Passed (`exit 0`).
+- `npm test`: Passed (`68/68` tests across `22` suites, `exit 0`).
+- `npm run build`: Passed (`exit 0`, `34/34` routes compiled with Turbopack; `/`, `/icon.svg`, `/opengraph-image`, and `/robots.txt` statically prerendered).
+- **All 6 Phase 8 Security & Hygiene Audits:**
+  - Client bundle secret scan (`.next/static`, `46` files): **`0` leaks**.
+  - Restricted `.select("*")` audit: **`0` executable calls** (`2` warning comments only).
+  - UI phase-number audit (`UI_PHASE_REFS`): **`0`**.
+  - HTML nesting audit (`70` `<AlertDescription>`, `1` `<AlertTitle>`, `27` `<CardDescription>`): **`0` violations**.
+  - Protected inventory mutation audit (`exchanges`, `inventory_reservations`, `exchange_requests`, `buyer_exchange_benchmarks`, `reserved_quantity`, `unreserved_quantity`): **`0` direct mutations**.
+  - Obsolete branding (`WasteLink`) audit: **`0` hits**.
+  - `.env.local` gitignore check: confirmed ignored (`exit 0`).
+- **Not executed by agent:** Automated interactive browser/multi-viewport visual verification (Chrome remote debugging unavailable) and live Vercel deployment (awaits owner push + Vercel configuration).
+- **Database changes:** None (zero migrations added or modified; `supabase/seed.sql` and `supabase/demo_abs_scenario.sql` not executed). **Dependencies added:** None.
+- **Status:** Ready for Git commit/push, Vercel deployment, Supabase Auth URL configuration, and 5–10 minute production smoke test.
 
 ## Phase 7 Log — Exchange Management & Impact Tracking (2026-12-20)
 

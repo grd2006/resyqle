@@ -2,10 +2,9 @@ import { cn } from "cn";
 import { siteConfig } from "@/config/site";
 
 /**
- * Temporary centralized Resyqle brand mark & wordmark.
- * Uses an original geometric interconnected resource-flow emblem (not a
- * generic recycling icon or leaf cliché) so it can be replaced later from
- * a single source of truth.
+ * Centralized Resyqle brand mark & wordmark.
+ * Uses an original geometric interconnected resource-flow emblem (matching
+ * `src/app/icon.svg` and `src/app/opengraph-image.tsx`).
  */
 export function BrandMark({
   tone = "light",

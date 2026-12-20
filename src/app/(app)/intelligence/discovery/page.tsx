@@ -12,6 +12,8 @@ import { getMyRequirements } from "@/lib/db/marketplace";
 import { getRecentRecommendations } from "@/lib/db/intelligence";
 import type { ResourceCandidate, WasteSuggestion } from "@/lib/ai/schemas";
 
+export const maxDuration = 60;
+
 export const metadata: Metadata = {
   title: "AI Discovery",
 };
