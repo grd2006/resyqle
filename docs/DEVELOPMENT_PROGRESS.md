@@ -13,10 +13,74 @@
 | 3 | Visual Design System, Auth, Onboarding & App Shell | Completed |
 | 3.1 | Critical Onboarding Bug Fix & Final Scrollbar Polish | Completed |
 | 4 | Core Two-Way Marketplace (Waste Listings, Buyer Requirements, Supply & Reverse Marketplaces) | Completed |
-| 5 | Shared AI Infrastructure & Intelligence Pipelines | Not Started (Ready to Begin) |
-| 6 | Procurement Cost Calculator & Material Comparison | Not Started |
+| 5 | Shared AI Infrastructure & Intelligence Pipelines | Completed |
+| 5.1 | Gemini HTTP 400 Runtime Diagnosis & Diagnostic Hardening | Completed |
+| 6 | Procurement Cost Calculator & Material Comparison | Not Started (Ready to Begin) |
 | 7 | Exchange Management & Impact Tracking | Not Started |
 | 8 | Polish, Verification & Deployment Readiness | Not Started |
+
+## Phase 5.1 Log — Gemini HTTP 400 Runtime Diagnosis & Hardening (2026-12-20)
+
+### Root Cause Confirmed
+- During owner browser testing, AI Waste Discovery and Material Substitution returned HTTP 400 (`INVALID_ARGUMENT`, reason `API_KEY_INVALID`) from Gemini despite standalone smoke tests passing.
+- Cause: a stale **`GEMINI_API_KEY` set in Windows User environment variables** took precedence over the valid key in `.env.local`, because Next.js (`@next/env`) intentionally does not override pre-existing OS environment variables.
+- Resolution: the owner removed the stale Windows User `GEMINI_API_KEY`, restarted the IDE/terminal and Next.js dev server, and manually confirmed all Phase 5 AI features work in the browser. (No `.env.local` edits or application env-precedence hacks were introduced.)
+
+### Hardening Implemented
+- Added pure, testable `src/lib/ai/error-utils.ts` and updated `src/lib/ai/errors.ts`, `src/lib/ai/generate.ts`, `src/lib/ai/embed-client.ts`, and `src/features/intelligence/actions.ts`:
+  - Parses structured Gemini error JSON (`error.code`, `error.status`, `error.message`, `details[].reason`).
+  - Logs sanitized structured diagnostics server-side (`code`, `httpStatus`, `providerCode`, `providerStatus`, `reason`, `model`, `operation`, redacted `message`) while keeping raw provider errors out of the browser.
+  - Redacts known secrets, `?key=...`, `x-goog-api-key`, `Bearer` tokens, and key-like tokens.
+  - Accurately distinguishes credential failures (`API_KEY_INVALID` / `API_KEY_EXPIRED` / `API_KEY_SERVICE_BLOCKED` / `401` / `403` / `UNAUTHENTICATED` / `PERMISSION_DENIED` → `auth`) from HTTP 400 request/schema/precondition errors (`INVALID_ARGUMENT` / `FAILED_PRECONDITION` → `bad_request`).
+  - Fixed `"User location is not supported for the API use."` accidentally matching `"is not supported for"` in `model_unavailable` (tightened to `"model is not supported"`).
+- Added `3` regression tests in `src/lib/ai/__tests__/phase5.test.ts` covering error classification and redaction.
+
+### Verification Results
+- `npm run lint`: Passed (`exit 0`, 0 errors/warnings).
+- `npm run typecheck`: Passed (`exit 0`).
+- `npm test`: Passed (`54/54` tests across `16` suites, `exit 0`).
+- `npm run build`: Passed (`exit 0`, `26/26` routes compiled with Turbopack).
+- Client bundle secret scan (`.next/static`, `39` files): `0` credential leaks.
+- Static audits: `0` executable `.select("*")` calls across `src/`; `0` internal phase numbers exposed in app UI.
+- **Owner-performed browser verification:** Confirmed all Phase 5 AI features are working correctly after removing the stale Windows User `GEMINI_API_KEY` and restarting the editor and Next.js dev server.
+- **Database changes:** None.
+
+## Phase 5 Log — Shared AI Infrastructure & Intelligence Pipelines (2026-12-20)
+
+### Completed
+- **Phase 5.0 Verification:** Confirmed `@google/genai` `3.12.0`, configured models (`gemini-helium`, `gemini-4-hydrogen`, `gemini-embedding-2`, `768` dims), thinking-model token sharing (`thinkingLevel: "LOW"`), structured JSON + Zod validation, and `gemini-embedding-2` prompt-prefix strategy (no legacy `taskType`). Zero schema changes required.
+- **Shared Server-Only Gemini Layer (`src/lib/ai/`):**
+  - `config.ts` (lazy client init, dimension guard, best-effort per-user in-memory throttle), `error-utils.ts` (pure error parsing, redaction & classification), `errors.ts` (typed `AiServiceError` & sanitized server logging), `generate.ts` (`thinkingLevel: "LOW"`, `22 s` timeout, `45 s` deadline, bounded retries, single fallback, 1 invalid-output repair attempt), `schemas.ts` (strict Zod input/output schemas), `prompts.ts` (prompt-injection-delimited instructions), `embeddings.ts` (pure prefix builders & vector validation), `embed-client.ts` (`10 s` timeout, 768-dim validation).
+- **Embedding Lifecycle (`src/server/services/embeddings.ts`):**
+  - Semantic diffing skips regeneration on stock/price-only edits, invalidates stale metadata atomically on semantic edits, guards writes with `.eq("updated_at", snapshotUpdatedAt)`, never blocks manual listing/requirement saves, and adds bounded explicit refresh (`max 5` per table). Hooked into `src/features/listings/actions.ts` and `src/features/requirements/actions.ts`.
+- **Semantic + Deterministic Matching (`src/server/services/matching.ts`):**
+  - Buyer-to-Producer (`match_waste_listings_semantic`, `p_limit: 50`) and Producer-to-Buyer (`match_buyer_requirements_semantic`, `p_limit: 100` + strict code-level `checkQuantityEligibility()`). Excludes own business, incompatible dimensions, `< MOQ`, and `> unreserved_quantity`.
+  - Sparse persistence into `public.matches` (`upsert` on `(listing_id, requirement_id)`). Clearly labeled keyword/category fallback when embeddings or AI are unavailable.
+- **Persistence, Actions & UI (`/intelligence/discovery`, `/intelligence/alternatives`, `/intelligence/matches`):**
+  - Explicit-column query layer `src/lib/db/intelligence.ts` (`RECOMMENDATION_COLUMNS`, zero `.select("*")`).
+  - Role-aware Server Actions (`src/features/intelligence/actions.ts`) persisting validated AI recommendations to `discovery_recommendations`, enforcing auth, membership, capabilities, and explicit AI processing notice acceptance.
+  - Confirmed waste discoveries prefill `/listings/new?fromRec=<id>` (`status: "draft"`); resource/substitution candidates prefill `/requirements/new?fromRec=<id>` (`status: "draft"`). Never auto-publishes.
+  - Activated `/intelligence` in `src/lib/supabase/proxy.ts`, enabled Intelligence links in `src/components/layout/app-shell.tsx`, and added live quick actions + real recommendation count on `/dashboard`.
+- **Documentation:** Created `docs/AI_ARCHITECTURE.md`; updated `README.md`, `docs/ARCHITECTURE.md`, `docs/IMPLEMENTATION_PLAN.md`, and `docs/DEVELOPMENT_PROGRESS.md`.
+
+### Verification Results
+- **Live Gemini + Supabase Integration (`verify_phase5_live.mjs`, 2 temp accounts cleaned up, owner business untouched at `1`):** **`8/8 PASS`**
+  - Live `gemini-helium` Waste Discovery (`3` suggestions, Zod OK) and `discovery_recommendations` cross-business RLS isolation.
+  - Live `gemini-helium` Resource Discovery (`3` candidates, Zod OK).
+  - Live `gemini-helium` Material Substitution (`3` alternatives, Zod OK).
+  - Authenticated producer persisted `768`-dim `gemini-embedding-2` listing embedding.
+  - `match_waste_listings_semantic` accepted `500 kg`, excluded `50 kg` (`< MOQ`) and `500 l` (incompatible unit).
+  - Reverse semantic matching + deterministic filter kept `500 kg` only.
+  - `conventional_baseline_price_per_unit` remained denied to producer.
+  - *(Note: first live run caught tight Zod caps on `verificationChecklist` max items and `disclaimer` length; tuned `src/lib/ai/schemas.ts` and concise prompt guidance in `src/lib/ai/prompts.ts`, then passed `8/8`.)*
+- **Final Automated Quality Gates (after Phase 5.1 hardening):** `npm run lint` (`exit 0`), `npm run typecheck` (`exit 0`), `npm test` (`54/54` tests, `16` suites, `exit 0`), `npm run build` (`26/26` routes, `exit 0`).
+- **Static & Security Audits:**
+  - `.next/static` secret-leak scan (`39` files): `0` leaks.
+  - `.select("*")` audit across `src/`: `0` executable calls (only 2 warning comments).
+  - `UI_PHASE_REFS` across `(app)` and `src/features/intelligence`: `0` internal phase numbers exposed.
+- **Owner-Performed Verification:** After Phase 5.1 environment fix, owner manually verified that all Phase 5 AI features work in the browser.
+- **Database changes:** None (zero migrations added or modified; `supabase/seed.sql` not loaded).
+- **Phase 5 & Phase 5.1 Status:** Completed for hackathon V1 scope. **Phase 6 is ready to begin.**
 
 ## Phase 4 Log — Core Two-Way Marketplace (2026-12-19)
 

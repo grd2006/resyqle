@@ -49,17 +49,17 @@ This phased plan tracks planned milestones from initialization to Vercel deploym
 - Verified via agent checks (`lint`, `typecheck`, `45/45` unit tests, `23/23` route build, live Phase 4 RLS/CRUD `6/6`, combined filter tests `6/6`, reverse marketplace filter/privacy/sort tests `6/6`) plus **13/13 owner-performed marketplace filter regression checks** and final owner confirmation that the marketplace is working.
 - *Known limitations:* Supply marketplace post-filtering still caps candidate fetch at `100` rows when `industry` or cross-unit `requiredQuantity` filtering is active; Buyer Demand scans up to `5,000` active matching rows in deterministic batches with an explicit warning banner if truncated.
 
-## Phase 5 — Shared AI Infrastructure & Intelligence Pipelines (Ready to Begin)
+## Phase 5 — Shared AI Infrastructure & Intelligence Pipelines (Completed — Verified in Phase 5.1)
 
-- Build unified server-only Gemini API and Gemini Embeddings wrapper in `src/lib/ai/` with Zod structured output validation.
-- Generate and store embeddings in `pgvector` for listings and requirements.
-- Implement **Waste Discovery Engine** with producer confirmation workflow and listing conversion.
-- Implement **Resource Discovery Engine** based on buyer business activities.
-- Implement **Material Substitution Engine** with trade-off explanations.
-- Implement **Intelligent Matching Engine** operating strictly after deterministic filtering.
-- Clearly label hypothetical AI suggestions vs. actual registered businesses/requirements.
+- Verified Gemini API configuration in Phase 5.0 (`@google/genai` `3.12.0`, `gemini-helium`, `gemini-4-hydrogen`, `gemini-embedding-2`, `768` dims).
+- Built unified server-only AI infrastructure (`src/lib/ai/`: lazy client, `thinkingLevel: "LOW"`, structured JSON + Zod validation, timeouts, bounded retries, fallback, error classification & redaction, in-memory throttle).
+- Built `gemini-embedding-2` prefix-based embedding pipeline, optimistic `updated_at` embedding lifecycle, stale-embedding invalidation on semantic edits, and bounded manual refresh (`max 5` per table).
+- Implemented **Waste Discovery** & **Resource Discovery** (`/intelligence/discovery`), **Material Substitution** (`/intelligence/alternatives`), and **Smart Matching** (`/intelligence/matches`) with sparse `matches` persistence, `discovery_recommendations` privacy, keyword fallback when unindexed, and prefilled draft handoff (`/listings/new?fromRec=...`, `/requirements/new?fromRec=...`).
+- Activated Intelligence navigation links, `/intelligence` proxy protection, and role-aware `/dashboard` quick actions.
+- **Phase 5.1 resolution & hardening:** Diagnosed and resolved a stale Windows User `GEMINI_API_KEY` overriding `.env.local` in Next.js; upgraded provider error parsing, secret redaction, and HTTP 400 classification (`src/lib/ai/error-utils.ts`).
+- Verified via `54/54` unit tests, `8/8` previously run live Gemini + Supabase integration checks, secret-leak scan (`0` leaks across `39` static files), production build (`26/26` routes), and **owner-performed browser verification confirming all Phase 5 AI features work**. See `docs/AI_ARCHITECTURE.md` for limitations, environment troubleshooting, and Phase 6 integration points.
 
-## Phase 6 — Procurement Cost Calculator & Material Comparison
+## Phase 6 — Procurement Cost Calculator & Material Comparison (Ready to Begin)
 
 - Deterministic procurement cost calculator UI (numeric textboxes only, no sliders) covering usable qty, gross yield-adjusted qty, price, transport, processing, effective cost/usable unit, and savings vs. conventional procurement.
 - Side-by-side material comparison interface highlighting benefits, limitations, processing requirements, and trade-offs.

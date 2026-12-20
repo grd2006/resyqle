@@ -154,21 +154,23 @@ erDiagram
 - Authoritative generated database types live in `src/types/database.types.ts` (UTF-8, no BOM; generated via `npx supabase gen types typescript --linked --schema public`).
 - Synthetic seed data lives in `supabase/seed.sql` (`is_synthetic = true`; not loaded into the remote database).
 
-## 5. Planned AI Pipeline Architecture (Not Yet Implemented)
+## 5. Phase 5 & 5.1 AI Pipeline Architecture (Completed)
+
+See [docs/AI_ARCHITECTURE.md](AI_ARCHITECTURE.md) for full details on verified models, structured output, embedding prefix strategy, retry/fallback behavior, sanitized provider error diagnostics (`src/lib/ai/error-utils.ts`), privacy boundaries, OS environment variable precedence troubleshooting, and known V1 limitations.
 
 ```text
-User / Business Context
+User / Business Context (explicit AI notice confirmed)
         │
         ▼
-Server Service (src/server/services/)
+Intelligence Server Actions (src/features/intelligence/actions.ts)
         │
-        ├─► Deterministic Domain Filter (src/lib/domain/)  [units, MOQ <= gross_qty <= available]
-        ├─► pgvector Candidate Retrieval (src/lib/db/)      [real registered records only]
-        └─► Shared Gemini Layer (src/lib/ai/)               [structured output + Zod validation]
-                ├── Waste Discovery Engine
-                ├── Resource Discovery Engine
-                ├── Material Substitution Engine
-                └── Intelligent Matching Engine
+        ├─► Auth, Membership, Capability & Throttle Checks (RLS enforced)
+        ├─► Shared Gemini Layer (src/lib/ai/)             [gemini-helium / gemini-4-hydrogen, thinkingLevel: LOW, Zod, redacted diagnostics]
+        ├─► Embedding Lifecycle (src/server/services/embeddings.ts)  [gemini-embedding-2, 768 dims, updated_at guard]
+        ├─► Semantic + Deterministic Matching (src/server/services/matching.ts)
+        │     ├─► Buyer-to-Producer: match_waste_listings_semantic (p_limit=50) + checkQuantityEligibility()
+        │     └─► Producer-to-Buyer: match_buyer_requirements_semantic (p_limit=100) + checkQuantityEligibility()
+        └─► Persistence: discovery_recommendations (private) & matches (sparse eligible pairs only)
 ```
 
 ## 8. Phase 4 Two-Way Marketplace Architecture

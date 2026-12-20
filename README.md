@@ -4,7 +4,7 @@
 
 Resyqle is an AI-powered B2B circular resource intelligence and exchange platform that connects businesses generating waste with businesses that can utilize that waste as a resource.
 
-> **Status:** Phase 4 Complete — Core Two-Way Marketplace finalized (waste listings & buyer requirements CRUD, supply & reverse marketplace with URL-synchronized search/filters, compatible unit conversions, Buyer Demand quantity range & target price filters/sorting, deterministic MOQ & stock eligibility checker — see [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md)). Phase 5 (AI pipelines), procurement calculator UI, material comparison UI, and exchange workflows are **not yet implemented**.
+> **Status:** Phase 5 & Phase 5.1 Complete — AI Intelligence Engine implemented and owner-verified (shared Gemini & embedding infrastructure, Waste Discovery, Resource Discovery, Material Substitution, Semantic Smart Matching with deterministic eligibility, sanitized diagnostics, and Intelligence UI — see [docs/AI_ARCHITECTURE.md](docs/AI_ARCHITECTURE.md) and [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md)). Phase 6 (procurement calculator UI & material comparison UI) is **ready to begin**; Phase 7 (exchange workflows & impact tracking) is **not yet implemented**.
 
 ## Technology Stack
 
@@ -20,6 +20,7 @@ Resyqle is an AI-powered B2B circular resource intelligence and exchange platfor
 - [Project Specification](docs/PROJECT_SPECIFICATION.md)
 - [Design System](docs/DESIGN_SYSTEM.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [AI Architecture](docs/AI_ARCHITECTURE.md)
 - [Implementation Plan](docs/IMPLEMENTATION_PLAN.md)
 - [Development Progress](docs/DEVELOPMENT_PROGRESS.md)
 - [Agent Instructions](AGENTS.md)

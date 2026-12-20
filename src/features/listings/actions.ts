@@ -9,6 +9,11 @@ import {
   type ListingStatus,
   type WasteListingFormInput,
 } from "@/lib/validation/marketplace";
+import {
+  EMPTY_EMBEDDING_FIELDS,
+  hasListingSemanticChange,
+  syncListingEmbedding,
+} from "@/server/services/embeddings";
 
 export type MarketplaceActionResult =
   | {
@@ -135,9 +140,15 @@ export async function createListingAction(
     };
   }
 
+  // Best-effort semantic indexing when published; never blocks manual listing creation.
+  if (data.status === "active") {
+    await syncListingEmbedding(auth.supabase, auth.ctx.business.id, created.id);
+  }
+
   revalidatePath("/listings");
   revalidatePath("/marketplace");
   revalidatePath("/dashboard");
+  revalidatePath("/intelligence/matches");
 
   return {
     status: "success",
@@ -168,7 +179,9 @@ export async function updateListingAction(
 
   const { data: existing, error: fetchError } = await auth.supabase
     .from("waste_listings")
-    .select("id, business_id, unit, reserved_quantity, status")
+    .select(
+      "id, business_id, title, material_name, material_category, description, unit, reserved_quantity, status, embedding_model"
+    )
     .eq("id", listingId)
     .eq("business_id", auth.ctx.business.id)
     .maybeSingle();
@@ -207,7 +220,15 @@ export async function updateListingAction(
     };
   }
 
+  const semanticChanged = hasListingSemanticChange(existing, {
+    title: data.title,
+    material_name: data.materialName,
+    material_category: data.materialCategory,
+    description: data.description,
+  });
+
   // Never mutate `reserved_quantity` or generated `unreserved_quantity`.
+  // Invalidate stale embedding atomically when semantic content changes.
   const { error } = await auth.supabase
     .from("waste_listings")
     .update({
@@ -229,6 +250,7 @@ export async function updateListingAction(
       state_region: data.stateRegion || null,
       country: data.country,
       status: data.status,
+      ...(semanticChanged ? EMPTY_EMBEDDING_FIELDS : {}),
     })
     .eq("id", listingId)
     .eq("business_id", auth.ctx.business.id)
@@ -256,11 +278,18 @@ export async function updateListingAction(
     };
   }
 
+  // Regenerate only when active AND semantic text changed or embedding is missing.
+  // Stock-only / price-only edits skip embedding regeneration entirely.
+  if (data.status === "active" && (semanticChanged || !existing.embedding_model)) {
+    await syncListingEmbedding(auth.supabase, auth.ctx.business.id, listingId);
+  }
+
   revalidatePath("/listings");
   revalidatePath(`/listings/${listingId}/edit`);
   revalidatePath(`/marketplace/listings/${listingId}`);
   revalidatePath("/marketplace");
   revalidatePath("/dashboard");
+  revalidatePath("/intelligence/matches");
 
   return {
     status: "success",

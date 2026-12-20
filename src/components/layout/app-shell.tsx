@@ -71,6 +71,10 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/listings")) return "My Listings";
   if (pathname === "/requirements/new") return "New Requirement";
   if (pathname.startsWith("/requirements")) return "My Requirements";
+  if (pathname.startsWith("/intelligence/discovery")) return "AI Discovery";
+  if (pathname.startsWith("/intelligence/alternatives"))
+    return "Material Alternatives";
+  if (pathname.startsWith("/intelligence/matches")) return "Smart Matches";
   if (pathname.startsWith("/profile")) return "Personal Profile";
   if (pathname.startsWith("/settings/business")) return "Business Profile";
   return "Workspace";
@@ -112,14 +116,25 @@ function buildSections(isProducer: boolean, isBuyer: boolean): NavSection[] {
     {
       title: "Intelligence",
       items: [
-        { label: "AI Discovery", icon: Sparkles, enabled: false },
+        {
+          label: "AI Discovery",
+          href: "/intelligence/discovery",
+          icon: Sparkles,
+          enabled: true,
+        },
         {
           label: "Material Alternatives",
+          href: "/intelligence/alternatives",
           icon: Waypoints,
-          enabled: false,
+          enabled: true,
           show: isBuyer,
         },
-        { label: "Smart Matches", icon: GitCompareArrows, enabled: false },
+        {
+          label: "Smart Matches",
+          href: "/intelligence/matches",
+          icon: GitCompareArrows,
+          enabled: true,
+        },
       ],
     },
     ...(isBuyer

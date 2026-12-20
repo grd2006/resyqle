@@ -8,6 +8,7 @@ const PROTECTED_PREFIXES = [
   "/marketplace",
   "/listings",
   "/requirements",
+  "/intelligence",
   "/onboarding",
   "/profile",
   "/settings",

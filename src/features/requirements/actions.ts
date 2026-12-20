@@ -10,6 +10,11 @@ import {
   type BuyerRequirementFormInput,
   type RequirementStatus,
 } from "@/lib/validation/marketplace";
+import {
+  EMPTY_EMBEDDING_FIELDS,
+  hasRequirementSemanticChange,
+  syncRequirementEmbedding,
+} from "@/server/services/embeddings";
 import type { MarketplaceActionResult } from "@/features/listings/actions";
 
 function extractFieldErrors(
@@ -125,9 +130,19 @@ export async function createRequirementAction(
     };
   }
 
+  // Best-effort semantic indexing when published; never blocks manual requirement creation.
+  if (data.status === "active") {
+    await syncRequirementEmbedding(
+      auth.supabase,
+      auth.ctx.business.id,
+      created.id
+    );
+  }
+
   revalidatePath("/requirements");
   revalidatePath("/marketplace");
   revalidatePath("/dashboard");
+  revalidatePath("/intelligence/matches");
 
   return {
     status: "success",
@@ -158,7 +173,9 @@ export async function updateRequirementAction(
 
   const { data: existing } = await auth.supabase
     .from("buyer_requirements")
-    .select("id")
+    .select(
+      "id, title, requested_material, material_category, intended_application, description, acceptable_alternatives, embedding_model"
+    )
     .eq("id", requirementId)
     .eq("business_id", auth.ctx.business.id)
     .maybeSingle();
@@ -171,6 +188,16 @@ export async function updateRequirementAction(
   }
 
   const data = parsed.data;
+  const alternatives = parseListInput(data.acceptableAlternativesText ?? "");
+  const semanticChanged = hasRequirementSemanticChange(existing, {
+    title: data.title,
+    requested_material: data.requestedMaterial,
+    material_category: data.materialCategory || null,
+    intended_application: data.intendedApplication,
+    description: data.description,
+    acceptable_alternatives: alternatives,
+  });
+
   const { error } = await auth.supabase
     .from("buyer_requirements")
     .update({
@@ -184,14 +211,13 @@ export async function updateRequirementAction(
       target_price_per_unit: toNumericValue(data.targetPricePerUnit),
       max_total_budget: toNumericValue(data.maxTotalBudget),
       currency: data.currency,
-      acceptable_alternatives: parseListInput(
-        data.acceptableAlternativesText ?? ""
-      ),
+      acceptable_alternatives: alternatives,
       city: data.city || null,
       state_region: data.stateRegion || null,
       country: data.country,
       max_distance_km: toNumericValue(data.maxDistanceKm),
       status: data.status,
+      ...(semanticChanged ? EMPTY_EMBEDDING_FIELDS : {}),
     })
     .eq("id", requirementId)
     .eq("business_id", auth.ctx.business.id)
@@ -206,11 +232,20 @@ export async function updateRequirementAction(
     };
   }
 
+  if (data.status === "active" && (semanticChanged || !existing.embedding_model)) {
+    await syncRequirementEmbedding(
+      auth.supabase,
+      auth.ctx.business.id,
+      requirementId
+    );
+  }
+
   revalidatePath("/requirements");
   revalidatePath(`/requirements/${requirementId}/edit`);
   revalidatePath(`/marketplace/requirements/${requirementId}`);
   revalidatePath("/marketplace");
   revalidatePath("/dashboard");
+  revalidatePath("/intelligence/matches");
 
   return {
     status: "success",

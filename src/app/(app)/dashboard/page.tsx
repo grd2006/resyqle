@@ -7,9 +7,11 @@ import {
   ClipboardList,
   ArrowLeftRight,
   CheckCircle2,
+  GitCompareArrows,
   Sparkles,
   Scale,
   Store,
+  Waypoints,
   Building2,
   User,
   Lock,
@@ -33,6 +35,7 @@ import {
   getAuthenticatedUser,
   getDashboardCounts,
 } from "@/lib/db/queries";
+import { getRecommendationCount } from "@/lib/db/intelligence";
 import { formatCapabilityLabel } from "@/lib/validation/business";
 
 export const metadata: Metadata = {
@@ -51,7 +54,10 @@ async function DashboardContent({
   const ctx = await getActiveBusinessContext(user.id, user.email ?? "");
   if (!ctx) redirect("/onboarding");
 
-  const counts = await getDashboardCounts(ctx.business.id);
+  const [counts, savedRecommendations] = await Promise.all([
+    getDashboardCounts(ctx.business.id),
+    getRecommendationCount(ctx.business.id),
+  ]);
   const displayName = ctx.profile?.full_name || user.email?.split("@")[0] || "there";
   const roleLabel = formatCapabilityLabel(
     ctx.business.is_producer,
@@ -311,7 +317,11 @@ async function DashboardContent({
       <section className="space-y-4">
         <SectionHeader
           title="Workspace actions & capabilities"
-          description="Use the live marketplace tools now, or preview upcoming intelligence and comparison features."
+          description={
+            savedRecommendations > 0
+              ? `Use live marketplace and AI intelligence tools (${savedRecommendations} saved advisory recommendation${savedRecommendations === 1 ? "" : "s"}).`
+              : "Use live marketplace and AI intelligence tools now, or preview upcoming comparison and exchange features."
+          }
         />
         <div className="grid gap-4 md:grid-cols-3">
           {ctx.business.is_producer ? (
@@ -324,16 +334,18 @@ async function DashboardContent({
                 description="List available stock, MOQ, single shared unit, price, and free-text material details."
               />
               <ActionCard
-                icon={<Store className="size-4" />}
-                href="/marketplace?view=demand"
-                cta="Explore demand"
-                title="Explore buyer demand"
-                description="Browse active procurement requirements on the reverse marketplace."
-              />
-              <UpcomingCard
                 icon={<Sparkles className="size-4" />}
+                href="/intelligence/discovery?mode=waste"
+                cta="Discover waste"
                 title="Discover valuable waste streams"
-                description="Surface overlooked industrial by-products from your private operational context."
+                description="Surface overlooked industrial by-products from your operational context and confirm drafts."
+              />
+              <ActionCard
+                icon={<GitCompareArrows className="size-4" />}
+                href="/intelligence/matches?mode=producer"
+                cta="Find matching buyers"
+                title="Match eligible buyers"
+                description="Find active buyer requirements that fit your listing MOQ, unit, and unreserved stock."
               />
             </>
           ) : null}
@@ -345,6 +357,27 @@ async function DashboardContent({
                 cta="Post requirement"
                 title="Post a resource requirement"
                 description="Publish required material, quantity, unit, intended application, and optional budget."
+              />
+              <ActionCard
+                icon={<Sparkles className="size-4" />}
+                href="/intelligence/discovery?mode=resources"
+                cta="Discover resources"
+                title="Discover secondary resources"
+                description="Identify candidate industrial waste streams suited to your intended application."
+              />
+              <ActionCard
+                icon={<Waypoints className="size-4" />}
+                href="/intelligence/alternatives"
+                cta="Explore alternatives"
+                title="Explore material alternatives"
+                description="Find functional substitutions with explicit trade-offs, limitations, and live supply."
+              />
+              <ActionCard
+                icon={<GitCompareArrows className="size-4" />}
+                href="/intelligence/matches?mode=buyer"
+                cta="Find matching suppliers"
+                title="Match eligible suppliers"
+                description="Rank published supplier listings using semantic similarity and strict MOQ/stock checks."
               />
               <ActionCard
                 icon={<Store className="size-4" />}
