@@ -17,8 +17,39 @@
 | 5.1 | Gemini HTTP 400 Runtime Diagnosis & Diagnostic Hardening | Completed |
 | 6 | Procurement Cost Calculator & Material Comparison | Completed |
 | 6.1 | HTML Nesting & Deterministic ID Hydration Fixes | Completed |
-| 7 | Exchange Management & Impact Tracking | Not Started (Ready to Begin) |
-| 8 | Polish, Verification & Deployment Readiness | Not Started |
+| 7 | Exchange Management & Impact Tracking | Completed & Accepted (V1 Features Complete) |
+| 8 | Polish, Verification & Deployment | Not Started (Ready to Begin) |
+
+## Phase 7 Log — Exchange Management & Impact Tracking (2026-12-20)
+
+### Completed
+- **Authoritative RPC & Formula Audit (zero DB migrations added):**
+  - Reused all 6 deployed PostgreSQL RPCs (`create_exchange_request`, `accept_exchange_request`, `reject_exchange_request`, `cancel_exchange_request`, `complete_exchange`, `update_buyer_exchange_benchmark`) and `impact_summary_by_unit` (`security_invoker = true`) with zero direct inventory/exchange table writes.
+  - Confirmed `calculateProcurementCost()` matches `create_exchange_request` `ceil4` cross-unit rounding (`ceil((usable / yield) * 10000) / 10000`, then `ceil(convert_quantity(...) * 10000) / 10000`).
+  - Confirmed `complete_exchange` and `update_buyer_exchange_benchmark` multiply `conventional_baseline_price_per_unit` by `agreed_quantity_in_listing_unit * COALESCE(usable_yield_fraction, 1)`; UI labels explicitly state **"per usable `<listing.unit>`"** (with `convertBenchmarkPriceToListingUnit()` provided).
+- **Validation, Repository & Server Actions:**
+  - `src/lib/validation/exchanges.ts` — Zod schemas (`createExchangeRequestSchema`, `updateBuyerBenchmarkSchema`), `getAvailableExchangeActions()` matching RPC actors across all 5 statuses, `mapExchangeRpcError()` hiding SQL internals, `convertBenchmarkPriceToListingUnit()`, `groupImpactQuantitiesByDimension()`, and `groupImpactValuesByCurrency()`.
+  - `src/lib/db/exchanges.ts` — Server-only explicit-column repository (`EXCHANGE_REQUEST_COLUMNS`, `RESERVATION_COLUMNS`, `EXCHANGE_COLUMNS`, `BENCHMARK_COLUMNS`; zero `.select("*")`). `getExchangeDetail()` queries `buyer_exchange_benchmarks` strictly only when the caller is the buyer participant.
+  - `src/features/exchanges/actions.ts` — Server Actions wrapping all 6 RPCs and verifying live listing price/currency before request submission.
+- **Routes, UI & Cross-App Integration:**
+  - `/exchanges` — Role-aware Incoming (producer) / Outgoing (buyer) tabs, status filter, material search, bounded pagination (`12`/page).
+  - `/exchanges/new` (`?listing=<uuid>[&requirement=<uuid>]`) — Buyer request form (`src/features/exchanges/new-request-form.tsx`) with live deterministic RPC-parity preview, distinct **Material purchase value** vs. **Estimated landed cost**, optional buyer-private benchmark inputs, and numeric textboxes.
+  - `/exchanges/[id]` — Immutable snapshot detail, recorded timestamps only, reservation state badges (`src/features/exchanges/status-badge.tsx`), `ConfirmDialog`-guarded lifecycle actions, and buyer-only private benchmark editor (`src/features/exchanges/exchange-detail-client.tsx`).
+  - `/impact` — Role-separated Producer (outgoing) and Buyer (incoming) sections, completed exchanges only, dimension-grouped quantities, currency-separated values, buyer savings coverage count, negative savings labeled as additional cost, zero fabricated CO2/diversion claims, Recharts `MonthlyExchangeCountChart` (`isAnimationActive={false}`, `src/features/impact/impact-charts.tsx`), and recent completed exchanges.
+  - Enabled `/exchanges` and `/impact` in `src/lib/supabase/proxy.ts`, sidebar navigation (`src/components/layout/app-shell.tsx`), and live counts/links on `/dashboard`.
+  - Added **Request exchange** links on `/marketplace/listings/[id]`, buyer Smart Matches (`src/features/intelligence/matches-client.tsx`), Procurement Cost Calculator (`src/features/procurement/calculator-client.tsx`), and eligible linked Material Comparison alternatives (`src/features/procurement/comparison-client.tsx`).
+
+### Verification Results
+- `npm run lint`: Passed (`exit 0`, 0 errors/warnings).
+- `npm run typecheck`: Passed (`exit 0`).
+- `npm test`: Passed (`68/68` tests across `22` suites, `exit 0` — added `6` tests in `src/lib/validation/__tests__/phase7.test.ts` covering validation, cross-unit `ceil4` SQL rounding parity, benchmark unit conversion, all-status actor permissions, safe DB error mapping, dimension/currency impact aggregation, null missing benchmarks, and negative savings).
+- `npm run build`: Passed (`exit 0`, `32/32` routes compiled with Turbopack).
+- Static & security audits: `.next/static` secret scan (`45` files): `0` leaks; `.select("*")` audit: `0` executable calls (`2` warning comments only); `UI_PHASE_REFS`: `0`; HTML nesting audit (`70` `<AlertDescription>`, `1` `<AlertTitle>`, `27` `<CardDescription>`): `0` violations.
+- **Live remote Supabase integration (`verify_phase7_live.mjs`, `xnxyystgpckdnhtedlbl`):** **`20/20 PASS`** covering exchange lifecycle, concurrent reservation serialization, inventory deduction, reservation release on cancel, snapshot immutability, buyer-private benchmark isolation, producer `total_estimated_buyer_savings = NULL`, and completed-only `impact_summary_by_unit`.
+  - *Cleanup note:* Initial `verify_phase7_live.mjs` cleanup hit a transient `UND_ERR_CONNECT_TIMEOUT` on `waste_listings`, leaving `1` synthetic `p7-*` business and auth user. Follow-up `cleanup_p7.mjs` removed it along with `2` stale `@resyqle-test.invalid` auth users from Phases 4 & 5, restoring `businesses_count = 1` (owner business untouched) and `0` remaining synthetic test users.
+- **Manual browser verification:** Exhaustive additional manual browser verification was explicitly waived by the owner due to hackathon time constraints (not claimed as executed or passed).
+- **Database changes:** None. **Dependencies added:** None.
+- **Phase 7 Status:** **Completed and accepted by the owner.** **Resyqle V1 feature implementation is complete.** **Phase 8 — Polish, Verification & Deployment is ready to begin.**
 
 ## Phase 6.1 Log — HTML Nesting & Hydration Fixes (2026-12-20)
 

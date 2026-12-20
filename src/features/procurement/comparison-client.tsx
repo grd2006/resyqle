@@ -682,7 +682,7 @@ export function ComparisonClient({
                   <td className="bg-background/60 px-4 py-3 text-muted-foreground">
                     Conventional benchmark
                   </td>
-                  {evaluated.map(({ alt, linkedListing }) => (
+                  {evaluated.map(({ alt, linkedListing, breakdown }) => (
                     <td key={alt.id} className="px-4 py-3">
                       {linkedListing ? (
                         <div className="space-y-0.5">
@@ -705,6 +705,15 @@ export function ComparisonClient({
                               linkedListing.unit
                             )}
                           </p>
+                          {!linkedListing.isOwnListing &&
+                          breakdown?.quantityEligibility?.eligible ? (
+                            <Link
+                              href={`/exchanges/new?listing=${linkedListing.id}`}
+                              className="inline-block pt-1 font-medium text-primary hover:underline"
+                            >
+                              Request exchange
+                            </Link>
+                          ) : null}
                         </div>
                       ) : (
                         <span className="text-muted-foreground">

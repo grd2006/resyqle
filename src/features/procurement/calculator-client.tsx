@@ -763,7 +763,23 @@ export function CalculatorClient({
                 </dl>
 
                 {activeListing ? (
-                  <div className="mt-5 border-t border-border pt-4">
+                  <div className="mt-5 space-y-2 border-t border-border pt-4">
+                    {!activeListing.isOwnListing &&
+                    breakdown.quantityEligibility?.eligible ? (
+                      <Button
+                        size="sm"
+                        className="w-full"
+                        nativeButton={false}
+                        render={
+                          <Link
+                            href={`/exchanges/new?listing=${activeListing.id}${selectedReqId ? `&requirement=${selectedReqId}` : ""}`}
+                          />
+                        }
+                      >
+                        Request exchange
+                        <ArrowRight className="size-3.5" />
+                      </Button>
+                    ) : null}
                     <Button
                       variant="outline"
                       size="sm"

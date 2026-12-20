@@ -450,7 +450,18 @@ export function MatchesClient({
                     <span className="text-[0.7rem] text-muted-foreground">
                       {m.location}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        nativeButton={false}
+                        render={
+                          <Link
+                            href={`/exchanges/new?listing=${m.listingId}&requirement=${reqId}`}
+                          />
+                        }
+                      >
+                        Request exchange
+                      </Button>
                       <Button
                         size="sm"
                         variant="secondary"
@@ -469,7 +480,7 @@ export function MatchesClient({
                         nativeButton={false}
                         render={<Link href={`/marketplace/listings/${m.listingId}`} />}
                       >
-                        Inspect listing
+                        Inspect
                         <ArrowRight className="size-3.5" />
                       </Button>
                     </div>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   Building2,
   Calculator,
   CalendarClock,
@@ -223,8 +224,20 @@ async function ListingDetailContent({
 
             {ctx.business.is_buyer ? (
               <div className="mt-5 space-y-2 border-t border-border pt-4">
+                {!isOwner && listing.status === "active" ? (
+                  <Button
+                    size="sm"
+                    className="w-full"
+                    nativeButton={false}
+                    render={<Link href={`/exchanges/new?listing=${listing.id}`} />}
+                  >
+                    <ArrowLeftRight className="size-3.5" />
+                    Request exchange
+                  </Button>
+                ) : null}
                 <Button
                   size="sm"
+                  variant={!isOwner && listing.status === "active" ? "outline" : "default"}
                   className="w-full"
                   nativeButton={false}
                   render={
@@ -254,7 +267,7 @@ async function ListingDetailContent({
               <AlertDescription>
                 {isOwner
                   ? "Use the controls above to edit, pause, or archive this listing."
-                  : "Exchange request and reservation workflows are coming soon. Checking quantity eligibility does not reserve inventory."}
+                  : "Checking quantity eligibility does not reserve inventory. Inventory is reserved atomically only after the producer accepts an exchange request."}
               </AlertDescription>
             </Alert>
           </Card>

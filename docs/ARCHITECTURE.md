@@ -173,6 +173,21 @@ Intelligence Server Actions (src/features/intelligence/actions.ts)
         └─► Persistence: discovery_recommendations (private) & matches (sparse eligible pairs only)
 ```
 
+## 10. Phase 7 Exchange Management & Impact Tracking Architecture (Completed & Accepted)
+
+- **Status:** Accepted by the owner based on `68/68` automated tests (`22` suites), `20/20` live remote Supabase integration tests (including concurrent inventory reservation and buyer-private benchmark isolation), `32/32` compiled production routes, `0` credential leaks across `45` static files, `0` HTML nesting violations, and verified synthetic test-data cleanup. Exhaustive manual browser verification was explicitly waived due to hackathon time constraints. **Resyqle V1 feature implementation is complete** (no new dependencies or database migrations).
+
+- **Routes (protected by `src/lib/supabase/proxy.ts` + server-side auth/membership checks inside `<Suspense>`):**
+  - `/exchanges` — Role-aware Incoming (producer) / Outgoing (buyer) tabs, status filter, material search, bounded pagination (`12`/page).
+  - `/exchanges/new?listing=<uuid>[&requirement=<uuid>]` — Server-loaded active listing (and optional owned requirement), deterministic RPC-parity preview, distinct **Material purchase value** vs. **Estimated landed cost**, and optional buyer-private benchmark fields.
+  - `/exchanges/[id]` — Immutable accepted/completed snapshot, recorded timestamps only, active/released/consumed reservation status, `ConfirmDialog`-guarded lifecycle actions, and buyer-only private benchmark editor.
+  - `/impact` — Role-separated **Producer (outgoing)** and **Buyer (incoming)** sections, completed exchanges only, dimension-grouped quantities, currency-separated values, buyer savings coverage count, Recharts `MonthlyExchangeCountChart` (`isAnimationActive={false}`), and recent completed exchanges.
+- **RPC-only mutations (`src/features/exchanges/actions.ts`):** All state changes delegate strictly to deployed PostgreSQL RPCs (`create_exchange_request`, `accept_exchange_request`, `reject_exchange_request`, `cancel_exchange_request`, `complete_exchange`, `update_buyer_exchange_benchmark`). Server Actions verify live listing price/currency before submission and map database errors through `mapExchangeRpcError()` (`src/lib/validation/exchanges.ts`) without leaking SQL internals.
+- **Role-aware lifecycle matrix (`getAvailableExchangeActions`):** `create` = buyer (non-own active listing); `accept` / `reject` = producer (`pending`); `cancel` = buyer or producer (`pending` or `accepted`); `complete` = producer (`accepted`); `update_buyer_exchange_benchmark` = buyer participant only.
+- **Rounding & benchmark parity:** `calculateProcurementCost()` matches `create_exchange_request` `ceil4` cross-unit rounding (`ceil((usable / yield) * 10000) / 10000`, then `ceil(convert_quantity(...) * 10000) / 10000`). Because `complete_exchange` and `update_buyer_exchange_benchmark` multiply `conventional_baseline_price_per_unit` by `agreed_quantity_in_listing_unit * COALESCE(usable_yield_fraction, 1)`, UI labels explicitly specify **"per usable `<listing.unit>`"** (with `convertBenchmarkPriceToListingUnit()` available for cross-unit conversions).
+- **Buyer-private benchmark isolation (`src/lib/db/exchanges.ts`):** Explicit column lists (`EXCHANGE_REQUEST_COLUMNS`, `RESERVATION_COLUMNS`, `EXCHANGE_COLUMNS`, `BENCHMARK_COLUMNS`) with zero `.select("*")`. `getExchangeDetail()` queries `buyer_exchange_benchmarks` strictly only when the caller is the buyer participant. `impact_summary_by_unit` runs as `security_invoker = true` with `total_estimated_buyer_savings` returning `NULL` for producers.
+- **Honest impact methodology:** Aggregates completed exchanges only, separates producer outgoing and buyer incoming roles to avoid double-counting for dual-role businesses, never adds incompatible unit dimensions or currencies, reports missing benchmarks honestly via coverage counts (no silent zero substitution), presents negative savings as additional cost, and makes **no fabricated CO2 or landfill-diversion claims**.
+
 ## 9. Phase 6 & 6.1 Procurement Cost Calculator & Comparison Architecture (Completed)
 
 - **Routes (Buyer-only, protected by `proxy.ts` + server-side `is_buyer` checks):** `/procurement/calculator` and `/procurement/comparison`.

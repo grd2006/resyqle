@@ -70,13 +70,16 @@ This phased plan tracks planned milestones from initialization to Vercel deploym
 - Verified via `62/62` unit tests (`19` suites), `4/4` previously run live Supabase integration checks, secret scan (`0` leaks across `42` static files), production build (`28/28` routes), and **owner-performed manual verification confirming both calculator and comparison work correctly**.
 - *Known V1 limitations:* Ephemeral browser state (no persistent calculation history table); listing selectors load the latest `60` active listings (direct `?listing=<id>` supported for any listing); Recharts bars render with `isAnimationActive={false}`.
 
-## Phase 7 — Exchange Management & Impact Tracking (Ready to Begin)
+## Phase 7 — Exchange Management & Impact Tracking (Completed & Accepted — V1 Features Complete)
 
-- Implement exchange request, acceptance, rejection, cancellation, and completion lifecycle.
-- Integrate atomic stock updates preventing over-allocation and negative available quantities.
-- Implement impact tracking view (completed exchanges, exchanged quantities, producer revenue, estimated buyer savings) with no fabricated environmental claims.
+- Reused all 6 deployed atomic PostgreSQL RPCs (`create_exchange_request`, `accept_exchange_request`, `reject_exchange_request`, `cancel_exchange_request`, `complete_exchange`, `update_buyer_exchange_benchmark`) and `impact_summary_by_unit` without adding database migrations or new dependencies.
+- Completed procurement and RPC rounding parity audit (`ceil4` cross-unit rounding in `calculateProcurementCost()` matches `create_exchange_request`); aligned buyer-private benchmark labels to **"per usable `<listing.unit>`"**.
+- Implemented authenticated routes: `/exchanges` (role-aware Incoming/Outgoing tabs, status filter, search, bounded pagination), `/exchanges/new` (live deterministic RPC-parity preview, distinct Material Purchase Value vs. Est. Landed Cost, optional buyer-private benchmark inputs), `/exchanges/[id]` (immutable snapshot, recorded timestamps, reservation state, `ConfirmDialog` lifecycle actions, buyer-only benchmark editor), and `/impact` (role-separated completed-only metrics, dimension-safe quantities, currency-separated values, buyer savings coverage, honest non-fabricated terminology, Recharts monthly exchange count chart).
+- Integrated **Request exchange** links across `/marketplace/listings/[id]`, buyer Smart Matches, Procurement Cost Calculator, and eligible linked Material Comparison alternatives; enabled `/exchanges` and `/impact` in `proxy.ts`, sidebar navigation, and `/dashboard`.
+- Verified via `npm run lint`, `npm run typecheck`, `npm test` (`68/68` automated tests across `22` suites), `npm run build` (`32/32` production routes compiled), secret scan (`0` leaks across `45` static files), `.select("*")` / `UI_PHASE_REFS` / HTML nesting audits (`0` violations), and `20/20` live remote Supabase integration tests (including concurrent inventory reservation, buyer-private benchmark isolation, and successful synthetic test-data cleanup).
+- Accepted by the owner based on automated and live integration verification; exhaustive manual browser verification was explicitly waived due to hackathon time constraints. **Resyqle V1 feature implementation is complete.**
 
-## Phase 8 — Polish, Verification & Deployment Readiness
+## Phase 8 — Polish, Verification & Deployment (Ready to Begin)
 
 - Cross-app responsive, accessibility, security, and performance review.
 - Verify no secrets leak to client bundles.

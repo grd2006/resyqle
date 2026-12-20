@@ -10,6 +10,8 @@ const PROTECTED_PREFIXES = [
   "/requirements",
   "/intelligence",
   "/procurement",
+  "/exchanges",
+  "/impact",
   "/onboarding",
   "/profile",
   "/settings",

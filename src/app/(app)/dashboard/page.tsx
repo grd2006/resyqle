@@ -37,6 +37,7 @@ import {
   getDashboardCounts,
 } from "@/lib/db/queries";
 import { getRecommendationCount } from "@/lib/db/intelligence";
+import { getExchangeDashboardCounts } from "@/lib/db/exchanges";
 import { formatCapabilityLabel } from "@/lib/validation/business";
 
 export const metadata: Metadata = {
@@ -55,9 +56,10 @@ async function DashboardContent({
   const ctx = await getActiveBusinessContext(user.id, user.email ?? "");
   if (!ctx) redirect("/onboarding");
 
-  const [counts, savedRecommendations] = await Promise.all([
+  const [counts, savedRecommendations, exchCounts] = await Promise.all([
     getDashboardCounts(ctx.business.id),
     getRecommendationCount(ctx.business.id),
+    getExchangeDashboardCounts(ctx.business.id),
   ]);
   const displayName = ctx.profile?.full_name || user.email?.split("@")[0] || "there";
   const roleLabel = formatCapabilityLabel(
@@ -96,15 +98,15 @@ async function DashboardContent({
       label: "Exchange Requests",
       value: counts.exchangeRequests,
       icon: ArrowLeftRight,
-      href: undefined,
-      note: "Exchange workflows coming soon",
+      href: "/exchanges",
+      note: `${exchCounts.incomingPending} incoming · ${exchCounts.outgoingPending} outgoing pending`,
     },
     {
       label: "Completed Exchanges",
       value: counts.completedExchanges,
       icon: CheckCircle2,
-      href: undefined,
-      note: "Verified from completed records only",
+      href: "/impact",
+      note: `${exchCounts.activeAccepted} accepted active · view impact`,
     },
   ];
 

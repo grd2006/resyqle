@@ -79,6 +79,9 @@ function getPageTitle(pathname: string): string {
     return "Cost Calculator";
   if (pathname.startsWith("/procurement/comparison"))
     return "Material Comparison";
+  if (pathname === "/exchanges/new") return "Request Exchange";
+  if (pathname.startsWith("/exchanges")) return "Exchanges";
+  if (pathname.startsWith("/impact")) return "Impact";
   if (pathname.startsWith("/profile")) return "Personal Profile";
   if (pathname.startsWith("/settings/business")) return "Business Profile";
   return "Workspace";
@@ -165,8 +168,18 @@ function buildSections(isProducer: boolean, isBuyer: boolean): NavSection[] {
     {
       title: "Operations",
       items: [
-        { label: "Exchanges", icon: ArrowLeftRight, enabled: false },
-        { label: "Impact", icon: BarChart3, enabled: false },
+        {
+          label: "Exchanges",
+          href: "/exchanges",
+          icon: ArrowLeftRight,
+          enabled: true,
+        },
+        {
+          label: "Impact",
+          href: "/impact",
+          icon: BarChart3,
+          enabled: true,
+        },
       ],
     },
     {
