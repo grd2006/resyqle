@@ -6,6 +6,7 @@ import {
   Package,
   ClipboardList,
   ArrowLeftRight,
+  Calculator,
   CheckCircle2,
   GitCompareArrows,
   Sparkles,
@@ -386,10 +387,19 @@ async function DashboardContent({
                 title="Browse available resources"
                 description="Search published waste listings with deterministic MOQ, stock, and unit checks."
               />
-              <UpcomingCard
+              <ActionCard
+                icon={<Calculator className="size-4" />}
+                href="/procurement/calculator"
+                cta="Open calculator"
+                title="Calculate procurement cost"
+                description="Compute yield-adjusted gross quantity, landed cost, effective unit cost, and savings."
+              />
+              <ActionCard
                 icon={<Scale className="size-4" />}
+                href="/procurement/comparison"
+                cta="Compare materials"
                 title="Compare procurement options"
-                description="Evaluate gross yield-adjusted quantities, transport, processing, and total cost."
+                description="Evaluate original materials against up to three alternatives across suitability and cost."
               />
             </>
           ) : null}
@@ -478,33 +488,6 @@ function ActionCard({
           {cta}
         </Button>
       </div>
-    </Card>
-  );
-}
-
-function UpcomingCard({
-  icon,
-  title,
-  description,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}) {
-  return (
-    <Card className="bg-surface/80 p-5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex size-8 items-center justify-center rounded-lg border border-border bg-surface-secondary text-ink-secondary">
-          {icon}
-        </span>
-        <Badge variant="neutral">Coming soon</Badge>
-      </div>
-      <h3 className="mt-4 font-heading text-sm font-semibold text-foreground">
-        {title}
-      </h3>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        {description}
-      </p>
     </Card>
   );
 }

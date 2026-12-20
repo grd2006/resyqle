@@ -36,6 +36,8 @@ export interface ProcurementCostInput {
   usableYieldFraction: number;
   /** Optional total comparable conventional procurement cost for the same usable quantity in `currency`. */
   conventionalBaselineTotalCost?: number;
+  /** Optional conventional benchmark price per usable unit in `currency` (used when total cost is omitted). */
+  conventionalBenchmarkPricePerUsableUnit?: number;
   /** Optional listing MOQ and currently unreserved stock to attach deterministic eligibility check. */
   minimumOrderQuantity?: number;
   unreservedAvailableQuantity?: number;
@@ -49,6 +51,7 @@ export interface ProcurementCostBreakdown {
   usableYieldFraction: number;
   grossRequiredInRequiredUnit: number;
   grossRequiredInListingUnit: number;
+  estimatedProcessingLossInRequiredUnit: number;
   materialPurchaseCost: number;
   transportationCostTotal: number;
   processingCostTotal: number;
@@ -56,6 +59,7 @@ export interface ProcurementCostBreakdown {
   effectiveCostPerUsableUnit: number;
   conventionalBaselineTotalCost: number | null;
   estimatedSavings: number | null;
+  savingsPercentage: number | null;
   quantityEligibility: QuantityEligibilityResult | null;
 }
 
@@ -72,6 +76,7 @@ export function calculateProcurementCost(
     processingCostTotal,
     usableYieldFraction,
     conventionalBaselineTotalCost,
+    conventionalBenchmarkPricePerUsableUnit,
     minimumOrderQuantity,
     unreservedAvailableQuantity,
   } = input;
@@ -98,12 +103,25 @@ export function calculateProcurementCost(
   ) {
     throw new RangeError("conventionalBaselineTotalCost cannot be negative.");
   }
+  if (
+    conventionalBenchmarkPricePerUsableUnit !== undefined &&
+    (!Number.isFinite(conventionalBenchmarkPricePerUsableUnit) ||
+      conventionalBenchmarkPricePerUsableUnit < 0)
+  ) {
+    throw new RangeError(
+      "conventionalBenchmarkPricePerUsableUnit cannot be negative."
+    );
+  }
 
   const grossRequiredInRequiredUnit = ceilToQuantityPrecision(
     requiredUsableQuantity / usableYieldFraction
   );
   const grossRequiredInListingUnit = ceilToQuantityPrecision(
     convertQuantity(grossRequiredInRequiredUnit, requiredUnit, listingUnit)
+  );
+  const estimatedProcessingLossInRequiredUnit = roundToPrecision(
+    Math.max(0, grossRequiredInRequiredUnit - requiredUsableQuantity),
+    4
   );
 
   const materialPurchaseCost = roundToPrecision(
@@ -119,9 +137,29 @@ export function calculateProcurementCost(
     4
   );
 
-  const estimatedSavings =
+  const resolvedConventionalTotal =
     conventionalBaselineTotalCost !== undefined
-      ? roundToPrecision(conventionalBaselineTotalCost - totalProcurementCost, 4)
+      ? roundToPrecision(conventionalBaselineTotalCost, 4)
+      : conventionalBenchmarkPricePerUsableUnit !== undefined
+        ? roundToPrecision(
+            requiredUsableQuantity * conventionalBenchmarkPricePerUsableUnit,
+            4
+          )
+        : undefined;
+
+  const estimatedSavings =
+    resolvedConventionalTotal !== undefined
+      ? roundToPrecision(resolvedConventionalTotal - totalProcurementCost, 4)
+      : null;
+
+  const savingsPercentage =
+    resolvedConventionalTotal !== undefined &&
+    resolvedConventionalTotal > 0 &&
+    estimatedSavings !== null
+      ? roundToPrecision(
+          (estimatedSavings / resolvedConventionalTotal) * 100,
+          2
+        )
       : null;
 
   const quantityEligibility =
@@ -145,13 +183,48 @@ export function calculateProcurementCost(
     usableYieldFraction,
     grossRequiredInRequiredUnit,
     grossRequiredInListingUnit,
+    estimatedProcessingLossInRequiredUnit,
     materialPurchaseCost,
     transportationCostTotal,
     processingCostTotal,
     totalProcurementCost,
     effectiveCostPerUsableUnit,
-    conventionalBaselineTotalCost: conventionalBaselineTotalCost ?? null,
+    conventionalBaselineTotalCost: resolvedConventionalTotal ?? null,
     estimatedSavings,
+    savingsPercentage,
     quantityEligibility,
   };
+}
+
+export interface ComparisonEconomicCandidate {
+  id: string;
+  currency: string;
+  totalProcurementCost: number | null;
+  eligibleForComparison: boolean;
+}
+
+/**
+ * Identifies the single lowest estimated total procurement cost ONLY among
+ * comparable, eligible alternatives sharing `targetCurrency`.
+ * Never treats an ineligible listing, missing cost, or mismatched currency as lowest.
+ */
+export function findLowestCostEligibleId(
+  candidates: readonly ComparisonEconomicCandidate[],
+  targetCurrency: string
+): string | null {
+  const comparable = candidates.filter(
+    (c) =>
+      c.eligibleForComparison &&
+      c.currency === targetCurrency &&
+      c.totalProcurementCost !== null &&
+      Number.isFinite(c.totalProcurementCost)
+  );
+  if (comparable.length === 0) return null;
+  let best = comparable[0];
+  for (let i = 1; i < comparable.length; i++) {
+    if (comparable[i].totalProcurementCost! < best.totalProcurementCost!) {
+      best = comparable[i];
+    }
+  }
+  return best.id;
 }

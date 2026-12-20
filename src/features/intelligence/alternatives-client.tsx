@@ -502,6 +502,16 @@ export function AlternativesClient({
                     </Button>
                     <Button
                       size="sm"
+                      variant="outline"
+                      nativeButton={false}
+                      render={
+                        <Link href={`/procurement/comparison?rec=${rec.id}`} />
+                      }
+                    >
+                      Compare side by side
+                    </Button>
+                    <Button
+                      size="sm"
                       variant="ghost"
                       disabled={busyId === rec.id}
                       onClick={() => handleDismiss(rec.id)}

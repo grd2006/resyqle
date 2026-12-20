@@ -450,15 +450,29 @@ export function MatchesClient({
                     <span className="text-[0.7rem] text-muted-foreground">
                       {m.location}
                     </span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      nativeButton={false}
-                      render={<Link href={`/marketplace/listings/${m.listingId}`} />}
-                    >
-                      Inspect listing
-                      <ArrowRight className="size-3.5" />
-                    </Button>
+                    <div className="flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        nativeButton={false}
+                        render={
+                          <Link
+                            href={`/procurement/calculator?listing=${m.listingId}&requirement=${reqId}`}
+                          />
+                        }
+                      >
+                        Calculate cost
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        nativeButton={false}
+                        render={<Link href={`/marketplace/listings/${m.listingId}`} />}
+                      >
+                        Inspect listing
+                        <ArrowRight className="size-3.5" />
+                      </Button>
+                    </div>
                   </div>
                 </Card>
               ))}

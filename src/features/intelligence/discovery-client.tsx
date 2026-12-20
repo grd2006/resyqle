@@ -943,6 +943,16 @@ export function DiscoveryClient({
                         </Button>
                         <Button
                           size="sm"
+                          variant="outline"
+                          nativeButton={false}
+                          render={
+                            <Link href={`/procurement/comparison?rec=${rec.id}`} />
+                          }
+                        >
+                          Compare
+                        </Button>
+                        <Button
+                          size="sm"
                           variant="ghost"
                           disabled={actionBusyId === rec.id}
                           onClick={() => handleDismissResource(rec.id)}

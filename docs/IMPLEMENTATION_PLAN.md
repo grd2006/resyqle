@@ -59,12 +59,18 @@ This phased plan tracks planned milestones from initialization to Vercel deploym
 - **Phase 5.1 resolution & hardening:** Diagnosed and resolved a stale Windows User `GEMINI_API_KEY` overriding `.env.local` in Next.js; upgraded provider error parsing, secret redaction, and HTTP 400 classification (`src/lib/ai/error-utils.ts`).
 - Verified via `54/54` unit tests, `8/8` previously run live Gemini + Supabase integration checks, secret-leak scan (`0` leaks across `39` static files), production build (`26/26` routes), and **owner-performed browser verification confirming all Phase 5 AI features work**. See `docs/AI_ARCHITECTURE.md` for limitations, environment troubleshooting, and Phase 6 integration points.
 
-## Phase 6 — Procurement Cost Calculator & Material Comparison (Ready to Begin)
+## Phase 6 — Procurement Cost Calculator & Material Comparison (Completed — Verified in Phase 6.1)
 
-- Deterministic procurement cost calculator UI (numeric textboxes only, no sliders) covering usable qty, gross yield-adjusted qty, price, transport, processing, effective cost/usable unit, and savings vs. conventional procurement.
-- Side-by-side material comparison interface highlighting benefits, limitations, processing requirements, and trade-offs.
+- Extended deterministic procurement domain (`src/lib/domain/procurement.ts`) with `conventionalBenchmarkPricePerUsableUnit`, `estimatedProcessingLossInRequiredUnit`, `savingsPercentage`, and `findLowestCostEligibleId()`.
+- Added strict Zod validation (`src/lib/validation/procurement.ts`).
+- Implemented **True Procurement Cost Calculator** (`/procurement/calculator`) with Manual and Marketplace modes, optional owned requirement prefill, unit normalization, gross-quantity MOQ/stock eligibility checks, additional-cost labeling, and Recharts cost charts (zero AI calls).
+- Implemented **Side-by-Side Material Comparison** (`/procurement/comparison`) comparing 1 baseline vs. up to 3 alternatives from manual entry, live listings, and saved AI recommendations (`material_substitution` / `resource_discovery`).
+- Integrated links across marketplace details, AI alternatives, resource discovery, smart matches, navigation, proxy, and dashboard (ephemeral client state, zero DB changes, zero new dependencies).
+- **Phase 6.1 hydration & HTML nesting fixes:** Replaced nested `<p>` tags inside `<AlertDescription>` (`calculator-client.tsx`) with `<span className="block ...">` (+ repo-wide static nesting regression test), and replaced `Math.random()` in `comparison-client.tsx` `emptyAlternative()` with deterministic `alt-${slotNum}` IDs + `nextIdRef`.
+- Verified via `62/62` unit tests (`19` suites), `4/4` previously run live Supabase integration checks, secret scan (`0` leaks across `42` static files), production build (`28/28` routes), and **owner-performed manual verification confirming both calculator and comparison work correctly**.
+- *Known V1 limitations:* Ephemeral browser state (no persistent calculation history table); listing selectors load the latest `60` active listings (direct `?listing=<id>` supported for any listing); Recharts bars render with `isAnimationActive={false}`.
 
-## Phase 7 — Exchange Management & Impact Tracking
+## Phase 7 — Exchange Management & Impact Tracking (Ready to Begin)
 
 - Implement exchange request, acceptance, rejection, cancellation, and completion lifecycle.
 - Integrate atomic stock updates preventing over-allocation and negative available quantities.

@@ -15,9 +15,61 @@
 | 4 | Core Two-Way Marketplace (Waste Listings, Buyer Requirements, Supply & Reverse Marketplaces) | Completed |
 | 5 | Shared AI Infrastructure & Intelligence Pipelines | Completed |
 | 5.1 | Gemini HTTP 400 Runtime Diagnosis & Diagnostic Hardening | Completed |
-| 6 | Procurement Cost Calculator & Material Comparison | Not Started (Ready to Begin) |
-| 7 | Exchange Management & Impact Tracking | Not Started |
+| 6 | Procurement Cost Calculator & Material Comparison | Completed |
+| 6.1 | HTML Nesting & Deterministic ID Hydration Fixes | Completed |
+| 7 | Exchange Management & Impact Tracking | Not Started (Ready to Begin) |
 | 8 | Polish, Verification & Deployment Readiness | Not Started |
+
+## Phase 6.1 Log — HTML Nesting & Hydration Fixes (2026-12-20)
+
+### Root Causes & Fixes
+1. **Invalid `<p>` inside `<AlertDescription>` (`src/features/procurement/calculator-client.tsx`):** The eligibility banner rendered two `<p>` elements inside `<AlertDescription>` (which renders `<p>` in `src/components/ui/alert.tsx`), triggering HTML nesting and hydration errors. Replaced with `<span className="block ...">` elements while preserving identical layout, typography, colors, and accessibility. Application-wide audit confirmed **`0` remaining violations** across `53` `<AlertDescription>`, `1` `<AlertTitle>`, `21` `<CardDescription>`, and `174` `<p>` elements. Added a zero-dependency static HTML nesting regression test in `src/lib/domain/__tests__/phase6.test.ts`.
+2. **Non-deterministic SSR ID (`src/features/procurement/comparison-client.tsx`):** `emptyAlternative()` called `Math.random()` during initial state creation, causing mismatched `select` `id` attributes between SSR and hydration. Switched to deterministic `alt-${slotNum}` IDs plus a client-only `nextIdRef` counter in `addSlot()` (preventing collisions after slot removal). Scan confirmed the only other `Math.random()`/`Date.now()` in UI components is inside `src/components/shared/toast.tsx` event handlers (never SSR).
+
+### Verification Results
+- `npm run lint`: Passed (`exit 0`, 0 errors/warnings).
+- `npm run typecheck`: Passed (`exit 0`).
+- `npm test`: Passed (`62/62` tests across `19` suites, `exit 0`).
+- `npm run build`: Passed (`exit 0`, `28/28` routes compiled with Turbopack).
+- Static HTML nesting audit: `0` violations across `src/`.
+- **Owner-performed manual verification:** Confirmed both the Procurement Cost Calculator and Side-by-Side Material Comparison work correctly following the Phase 6.1 fixes.
+- **Database changes:** None. **Dependencies added:** None.
+
+## Phase 6 Log — Procurement Cost Calculator & Material Comparison (2026-12-20)
+
+### Completed
+- **Domain & Validation (`src/lib/domain/procurement.ts`, `src/lib/validation/procurement.ts`):**
+  - Extended `calculateProcurementCost()` with optional `conventionalBenchmarkPricePerUsableUnit`, `estimatedProcessingLossInRequiredUnit`, and `savingsPercentage` (`null` when baseline is missing or zero).
+  - Enforced upward gross rounding (`ceilToQuantityPrecision`), dimension-safe unit conversion (`kg` ↔ `t`, incompatible dimensions rejected), total order transport/processing costs, negative savings displayed as additional cost, and strict `MOQ <= gross_required_quantity <= unreserved_quantity` checks.
+  - Added `findLowestCostEligibleId()` comparing costs ONLY among eligible, currency-compatible alternatives with complete cost data.
+  - Added strict Zod validation (`procurementCalculatorFormSchema`, `parseStrictDecimal`).
+- **True Procurement Cost Calculator (`/procurement/calculator`):**
+  - Authenticated buyer route (`src/app/(app)/procurement/calculator/page.tsx`) + Client Component (`src/features/procurement/calculator-client.tsx`).
+  - Supports **Manual Calculation** and **From Marketplace Listing** modes, optional owned requirement prefill, numeric textboxes (no sliders), live listing vs. editable estimate badges, currency mismatch warning, deterministic eligibility banner, Recharts cost breakdown & waste-vs-conventional charts, and Reset button.
+- **Side-by-Side Material Comparison (`/procurement/comparison`):**
+  - Compares 1 original/conventional baseline material against up to 3 alternatives (`src/features/procurement/comparison-client.tsx`) from manual entry, saved AI Material Substitution / Resource Discovery recommendations, or live published listings.
+  - Uses shared `calculateProcurementCost()` and `findLowestCostEligibleId()` with honest labels (`Not provided`, `Requires testing`, `Unknown`, `No matching listing linked`). Highlights lowest estimated eligible cost without claiming a material is technically "best".
+- **Cross-App Integration:**
+  - Added `/procurement` to `PROTECTED_PREFIXES` in `src/lib/supabase/proxy.ts`.
+  - Enabled **Cost Calculator** and **Material Comparison** in `src/components/layout/app-shell.tsx` and `/dashboard` (removed `Coming soon` for implemented procurement tools; removed unused `UpcomingCard` helper).
+  - Added buyer entry links on `/marketplace/listings/[id]`, `/marketplace/requirements/[id]`, `/intelligence/alternatives`, `/intelligence/discovery` (resource candidates), and `/intelligence/matches` (buyer matches).
+  - Ephemeral session state only — zero new database tables, zero private benchmark exposure, zero new dependencies.
+
+### Verification Results
+- **Automated unit tests (final, including Phase 6.1 regression test):** `62/62` passed across `19` suites (`phase6.test.ts` covers exact `INR 500 kg / 80% yield` reference example, `100%` yield, decimal quantities, upward rounding, negative savings, zero/missing benchmark, `kg` ↔ `t` conversion, `usable <= stock < gross`, validation, `findLowestCostEligibleId`, and static HTML nesting across `src/`).
+- **Live Supabase integration (`verify_phase6_live.mjs`, 2 temp accounts cleaned up, owner business untouched at `1`):** **`4/4 PASS`**
+  - Buyer sees published listing only and never sees draft listing.
+  - Live listing `600 kg` unreserved (+ `1000 kg` future estimate ignored) with `500 kg` usable / `80%` yield → `625 kg` gross flagged `exceeds_available_stock`, cost breakdown `INR 27,375`, savings `INR 15,125`.
+  - `conventional_baseline_price_per_unit` remained denied to producer.
+  - Zero inventory mutations and zero exchange records created.
+- **Static & Security Audits:** `.next/static` secret scan (`42` files): `0` leaks; `.select("*")` audit: `0` executable calls; `UI_PHASE_REFS`: `0`.
+- **Owner-performed verification:** Confirmed both the Procurement Cost Calculator and Side-by-Side Material Comparison work correctly following the Phase 6.1 HTML nesting and hydration fixes.
+- **Remaining V1 limitations:**
+  - Calculator and comparison states are intentionally ephemeral for V1 (refreshing clears unsaved browser edits).
+  - Listing selectors in calculator/comparison load the latest `60` active listings (any specific listing can still be opened directly via `?listing=<id>` from marketplace detail pages or Smart Matches).
+  - Recharts bars render with `isAnimationActive={false}` for instant recalculation and reduced-motion friendliness.
+- **Database changes:** None. **Dependencies added:** None.
+- **Phase 6 & Phase 6.1 Status:** Completed for hackathon V1 scope. **Phase 7 is ready to begin.**
 
 ## Phase 5.1 Log — Gemini HTTP 400 Runtime Diagnosis & Hardening (2026-12-20)
 

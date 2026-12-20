@@ -5,9 +5,11 @@ import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
   Building2,
+  Calculator,
   CalendarClock,
   Info,
   MapPin,
+  Scale,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -218,6 +220,34 @@ async function ListingDetailContent({
                 </dd>
               </div>
             </dl>
+
+            {ctx.business.is_buyer ? (
+              <div className="mt-5 space-y-2 border-t border-border pt-4">
+                <Button
+                  size="sm"
+                  className="w-full"
+                  nativeButton={false}
+                  render={
+                    <Link href={`/procurement/calculator?listing=${listing.id}`} />
+                  }
+                >
+                  <Calculator className="size-3.5" />
+                  Calculate procurement cost
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  nativeButton={false}
+                  render={
+                    <Link href={`/procurement/comparison?listing=${listing.id}`} />
+                  }
+                >
+                  <Scale className="size-3.5" />
+                  Compare material
+                </Button>
+              </div>
+            ) : null}
 
             <Alert variant="default" className="mt-5 text-xs">
               <Info />

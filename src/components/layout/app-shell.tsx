@@ -75,6 +75,10 @@ function getPageTitle(pathname: string): string {
   if (pathname.startsWith("/intelligence/alternatives"))
     return "Material Alternatives";
   if (pathname.startsWith("/intelligence/matches")) return "Smart Matches";
+  if (pathname.startsWith("/procurement/calculator"))
+    return "Cost Calculator";
+  if (pathname.startsWith("/procurement/comparison"))
+    return "Material Comparison";
   if (pathname.startsWith("/profile")) return "Personal Profile";
   if (pathname.startsWith("/settings/business")) return "Business Profile";
   return "Workspace";
@@ -142,8 +146,18 @@ function buildSections(isProducer: boolean, isBuyer: boolean): NavSection[] {
           {
             title: "Procurement",
             items: [
-              { label: "Cost Calculator", icon: Calculator, enabled: false },
-              { label: "Material Comparison", icon: Scale, enabled: false },
+              {
+                label: "Cost Calculator",
+                href: "/procurement/calculator",
+                icon: Calculator,
+                enabled: true,
+              },
+              {
+                label: "Material Comparison",
+                href: "/procurement/comparison",
+                icon: Scale,
+                enabled: true,
+              },
             ],
           },
         ]

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, Building2, Info, MapPin } from "lucide-react";
+import { ArrowLeft, Building2, Calculator, Info, MapPin } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -173,6 +173,23 @@ async function RequirementDetailContent({
                 </dd>
               </div>
             </dl>
+
+            {isOwner && ctx.business.is_buyer ? (
+              <div className="mt-5 border-t border-border pt-4">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full"
+                  nativeButton={false}
+                  render={
+                    <Link href={`/procurement/calculator?requirement=${req.id}`} />
+                  }
+                >
+                  <Calculator className="size-3.5" />
+                  Calculate procurement cost
+                </Button>
+              </div>
+            ) : null}
 
             <Alert variant="default" className="mt-5 text-xs">
               <Info />

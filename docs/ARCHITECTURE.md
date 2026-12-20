@@ -173,6 +173,16 @@ Intelligence Server Actions (src/features/intelligence/actions.ts)
         └─► Persistence: discovery_recommendations (private) & matches (sparse eligible pairs only)
 ```
 
+## 9. Phase 6 & 6.1 Procurement Cost Calculator & Comparison Architecture (Completed)
+
+- **Routes (Buyer-only, protected by `proxy.ts` + server-side `is_buyer` checks):** `/procurement/calculator` and `/procurement/comparison`.
+- **Deterministic domain (`src/lib/domain/procurement.ts`, `src/lib/validation/procurement.ts`):** Pure TypeScript calculations reusing `ceilToQuantityPrecision`, `convertQuantity`, and `checkQuantityEligibility`. Never performs fictional currency conversion or assumes transport/processing costs are per-unit. Zero AI calls required.
+- **Formulas & rounding:** `gross = ceil4(usable / yield_fraction)`, `loss = gross - usable`, `material_cost = gross_in_listing_unit * price_per_unit`, `total = material_cost + transport_total + processing_total`, `effective_unit_cost = total / usable`, `savings = conventional_total - total`, `savings_pct = conventional_total > 0 ? round2((savings / conventional_total) * 100) : null`.
+- **Eligibility & comparison:** Enforces `MOQ <= gross_in_listing_unit <= unreserved_quantity` (ignoring `estimated_generation_quantity`). `findLowestCostEligibleId()` highlights the lowest cost **only** among eligible, currency-compatible alternatives with complete cost data — never claiming a cheapest material is technically best.
+- **Privacy & persistence:** Ephemeral browser state (no new DB table). Buyer conventional benchmarks never leave the browser and `conventional_baseline_price_per_unit` remains excluded from `authenticated` `SELECT` grants. Only validated listing/requirement/recommendation UUIDs are passed in query strings.
+- **Hydration safety (Phase 6.1):** Eligibility banner inside `<AlertDescription>` uses `<span className="block ...">` (never nested `<p>`, enforced by static regression test in `phase6.test.ts`); comparison alternative slots use deterministic `alt-${slotNum}` IDs with a `nextIdRef` counter on client add (never `Math.random()` during SSR).
+- **Known V1 limitations:** Ephemeral browser state; listing selectors load the latest `60` active listings (`?listing=<id>` supported for any listing); Recharts bars use `isAnimationActive={false}`.
+
 ## 8. Phase 4 Two-Way Marketplace Architecture
 
 - **Routes:**
